@@ -540,7 +540,11 @@
     document.querySelectorAll(".tab-button").forEach(x=>{
       const active=x===b;x.classList.toggle("active",active);x.setAttribute("aria-selected",String(active))
     }
-    );document.querySelectorAll(".tab-page").forEach(page=>page.classList.toggle("active",page.id===b.dataset.page))
+    );document.querySelectorAll(".tab-page").forEach(page=>{
+      const visible=page.id===b.dataset.page;
+      page.classList.toggle("active",visible);
+      page.style.display=visible?(page.id==="movePage"||page.id==="debugPage"?"flex":"block"):"none";
+    })
   }
   );const moveController=$("moveController");moveController.addEventListener("pointerdown",e=>{
     if(moveAnimation)return;e.preventDefault();moveController.setPointerCapture(e.pointerId);controllerPointer=e.pointerId;setControllerPoint(e)
