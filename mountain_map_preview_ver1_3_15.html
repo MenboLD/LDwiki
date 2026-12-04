@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#11151a">
+<title>山岳マップ・プレビュー ver1_3_15</title>
+<link rel="stylesheet" href="mountain_map_preview_ver1_3_15.css">
+</head>
+<body>
+<header class="hp-header" aria-label="プレイヤー状態"><div id="hpTrack" class="hp-track" role="progressbar" aria-label="体力" aria-valuemin="0" aria-valuemax="87500" aria-valuenow="87500"><span class="hp-band hp-green"></span><span class="hp-band hp-cyan"></span><span class="hp-band hp-gray"></span><span id="hpFatigue" class="hp-damage hp-yellow"></span><span id="hpLife" class="hp-damage hp-red"></span><output id="hpValue" class="hp-value">87500/87500</output></div></header>
+<main>
+  <section class="turn-strip" aria-label="日数・フェーズ・天候">
+    <strong id="dayLabel">1日目</strong>
+    <div class="phase-list" aria-label="フェーズ"><span data-phase="起床" class="current">起床</span><span data-phase="午前">午前</span><span data-phase="正午">正午</span><span data-phase="午後">午後</span><span data-phase="夜間">夜間</span><span data-phase="就寝">就寝</span></div>
+    <output id="weatherInfo">快晴・無風・10℃</output>
+  </section>
+  <section class="mapbox" aria-label="山岳マップ">
+    <div id="viewport"><canvas id="map" width="1050" height="600"></canvas><canvas id="fog" width="1050" height="600" aria-hidden="true"></canvas><div id="playerMarker" aria-label="テスト用自機"><span class="player-target" aria-hidden="true"><i class="target-ring"></i><i class="target-hair horizontal"></i><i class="target-hair vertical"></i><i class="target-dot"></i></span><img class="player-icon" src="icon_Menbo_01.png" alt=""></div><div id="probeMarker" class="probe-marker" aria-label="標高確認位置" hidden><span class="probe-target"><i class="target-ring"></i><i class="target-hair horizontal"></i><i class="target-hair vertical"></i><i class="target-dot"></i></span></div><span id="mapHint" class="hint">表示移動モード：ドラッグで移動</span></div>
+  </section>
+  <section class="message-window" aria-label="ゲームメッセージ" aria-live="polite"><output id="gameMessage">移動先を指定してください。</output></section>
+  <section class="tab-content" aria-live="polite">
+    <section class="tab-page active" id="movePage" aria-label="移動">
+      <div class="move-layout">
+        <div class="move-main">
+          <div id="moveController" class="move-controller" role="application" aria-label="円形移動コントローラ">
+            <span class="controller-cross horizontal"></span><span class="controller-cross vertical"></span><span class="controller-center"></span><span id="controllerCursor" class="controller-cursor"></span>
+            <span class="controller-label north">北</span><span class="controller-label east">東</span><span class="controller-label south">南</span><span class="controller-label west">西</span>
+          </div>
+          <output id="moveEstimate" class="move-estimate">予想移動距離：約0m</output>
+          <button id="moveConfirm" class="move-confirm" disabled>決定</button>
+        </div>
+        <aside class="quick-map">
+          <div class="modes">
+            <button class="mode active" data-mode="terrain">地形色</button>
+            <button class="mode" data-mode="contour">標高線</button>
+            <button class="mode" data-mode="both">地形色＋標高線</button>
+          </div>
+          <div class="zoom-presets" aria-label="拡大率"><button class="zoom-button active" data-zoom="1" aria-pressed="true">x1</button><button class="zoom-button" data-zoom="3" aria-pressed="false">x3</button><button class="zoom-button" data-zoom="6" aria-pressed="false">x6</button></div>
+          <button id="endPhase" class="end-phase">行動終了</button>
+        </aside>
+      </div>
+    </section>
+    <section class="tab-page" id="mapPage" aria-label="地図">
+      <div class="map-page-heading"><h2>地図・標高の表示</h2><button id="reset" class="minor">表示リセット</button></div>
+      <div class="options">
+        <label>通常等高線 <select id="minor"><option>10</option><option selected>25</option><option>50</option></select> m</label>
+        <label>強調等高線 <select id="major"><option>50</option><option selected>100</option><option>200</option></select> m</label>
+      </div>
+      <div class="slider-row"><label for="terrainOpacity">地形色の濃さ</label><input id="terrainOpacity" type="range" min="0.15" max="1" step="0.05" value="1"><output id="terrainOpacityValue">100%</output></div>
+      <div class="slider-row"><label for="elevationOpacity">赤系標高マスク</label><input id="elevationOpacity" type="range" min="0" max="0.8" step="0.05" value="0.10"><output id="elevationOpacityValue">10%</output></div>
+      <p class="tab-note">標高はスタート地点を0mとする相対標高です。</p>
+      <h3>地形凡例</h3><div id="legend" class="legend"></div>
+    </section>
+    <section class="tab-page" id="itemsPage" aria-label="道具"></section>
+    <section class="tab-page status-page" id="statusPage" aria-label="自分">
+      <table class="status-table"><tbody>
+        <tr><th>地力</th><td data-stat-value="地力">50</td><th>気力</th><td data-stat-value="気力">50</td></tr><tr><th>採力</th><td data-stat-value="採力">50</td><th>知力</th><td data-stat-value="知力">50</td></tr>
+        <tr><th>視力</th><td data-stat-value="視力">50</td><th>感力</th><td data-stat-value="感力">50</td></tr><tr><th>向力</th><td data-stat-value="向力">50</td><th>持力</th><td data-stat-value="持力">50</td></tr>
+        <tr><th>脚力</th><td data-stat-value="脚力">50</td><th>定力</th><td data-stat-value="定力">50</td></tr><tr><th>登力</th><td data-stat-value="登力">50</td><th>胆力</th><td data-stat-value="胆力">50</td></tr>
+        <tr><th>勘力</th><td data-stat-value="勘力">50</td><th>野力</th><td data-stat-value="野力">50</td></tr><tr><th>作力</th><td data-stat-value="作力">50</td><th>運力</th><td data-stat-value="運力">50</td></tr>
+      </tbody></table>
+    </section>
+    <section class="tab-page" id="debugPage" aria-label="管理">
+      <div class="debug-toolbar"><div><h2>管理</h2><small id="seed">SEED: —</small></div><button id="generate">マップ再生成</button></div>
+      <div class="debug-map-tools">
+        <div class="interaction-row" aria-label="マップ操作モード"><div class="interaction-buttons"><button id="moveMode" class="active" aria-pressed="true">表示移動</button><button id="probeMode" aria-pressed="false">標高値の確認</button></div><output id="elevationValue" class="probe-value">表示移動モード · ドラッグで操作</output></div>
+        <div class="map-options">
+          <label><input id="markers" type="checkbox"> START / GOAL</label>
+          <label title="大きな高低差の高所側を視覚的に示します"><input id="dangerLine" type="checkbox"> 危険ライン</label>
+          <label><input id="shade" type="checkbox"> 標高陰影</label>
+        </div>
+        <button id="revealWholeMap" class="minor reveal-whole-map">マップ全域の判明</button>
+      </div>
+      <div class="world-scale-tools"><label for="worldScale">水平スケール倍率</label><select id="worldScale"><option value="1">x1</option><option value="2">x2</option><option value="2.5">x2.5</option><option value="3">x3</option><option value="4">x4</option><option value="5">x5</option><option value="6">x6</option><option value="8">x8</option><option value="9">x9</option><option value="10" selected>x10</option><option value="12">x12</option><option value="20">x20</option><option value="30">x30</option><option value="40">x40</option><option value="50">x50</option><option value="75">x75</option><option value="100">x100</option></select><output id="worldScaleInfo">距離表示は従来尺度 · 地形画像と標高差は維持</output></div>
+      <section class="hp-debug" aria-label="HPバー調整">
+        <h3>HPバー調整</h3>
+        <div class="hp-debug-row"><strong>疲労</strong><output id="fatigueValue">0</output><button data-hp-change="fatigue" data-step="-1500">−1500</button><button data-hp-change="fatigue" data-step="1500">＋1500</button></div>
+        <div class="hp-debug-row"><strong>損傷</strong><output id="injuryValue">0</output><button data-hp-change="injury" data-step="-1500">−1500</button><button data-hp-change="injury" data-step="1500">＋1500</button></div>
+        <div class="hp-debug-row"><strong>テンション</strong><output id="tensionValue">15</output><button data-hp-change="tension" data-step="-5">−5</button><button data-hp-change="tension" data-step="5">＋5</button></div>
+      </section>
+      <div class="debug-routes">
+        <h3>隠しルート（3〜6箇所）</h3>
+        <p class="tab-note">安全な緩傾斜帯を確認します。発見すると該当範囲が地図Bへ切り替わります。</p>
+        <div id="routeControls" class="route-controls"></div>
+        <div class="route-actions"><button id="revealAll" class="minor">すべて発見</button><button id="hideAll" class="minor">すべて未発見に戻す</button></div>
+        <div class="route-status" id="routeStatus">発見済み：0 / —</div>
+      </div>
+    </section>
+  </section>
+</main>
+<nav class="tabbar" aria-label="画面切り替え">
+  <button class="tab-button active" data-page="movePage" aria-controls="movePage" aria-selected="true">移動</button>
+  <button class="tab-button" data-page="itemsPage" aria-controls="itemsPage" aria-selected="false">道具</button>
+  <button class="tab-button" data-page="mapPage" aria-controls="mapPage" aria-selected="false">地図</button>
+  <button class="tab-button" data-page="statusPage" aria-controls="statusPage" aria-selected="false">自分</button>
+  <button class="tab-button" data-page="debugPage" aria-controls="debugPage" aria-selected="false">管理</button>
+</nav>
+<script src="mountain_map_preview_ver1_3_15.js"></script>
+</body>
+</html>
