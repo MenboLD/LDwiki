@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>ラッキー傭兵団 DPSシミュレーター v45 Web</title>
+  <link rel="stylesheet" href="lucky_defense_dps_v45_styles.css">
+  <script src="lucky_defense_dps_v45_units.js"></script>
+  <script src="lucky_defense_dps_v45_engine_source.js"></script>
+  <script src="lucky_defense_dps_v45_engine_runner.js"></script>
+  <script defer src="lucky_defense_dps_v45_app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <div class="eyebrow">Lucky Defense · v45 engine</div>
+      <h1>ラッキー傭兵団 DPSシミュレーター</h1>
+      <p>設定を編集して、ブラウザ内で試行できます。</p>
+    </div>
+    <div class="top-controls">
+      <label>ユニット<select id="unitSelect"></select></label>
+      <label>レベル<select id="levelSelect"><option value="6">Lv.6</option><option value="12">Lv.12</option></select></label>
+      <button id="runButton" class="primary">計算する</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="status" class="status" role="status">計算エンジンは未起動です。初回計算時にブラウザへ読み込みます。</div>
+    <div class="toolbar">
+      <div class="speed-preview" id="speedPreview"></div>
+      <div class="toolbar-actions">
+        <button id="exportSettings">設定を書き出す</button>
+        <label class="file-button">設定を読み込む<input id="importSettings" type="file" accept="application/json,.json"></label>
+        <button id="resetSettings">このユニットの設定を戻す</button>
+      </div>
+    </div>
+
+    <div class="columns">
+      <section class="settings-panel" aria-label="シミュレーション設定">
+        <details open>
+          <summary>基本設定</summary>
+          <div id="unitFields" class="field-grid"></div>
+        </details>
+        <details open>
+          <summary>行動・スキル</summary>
+          <div class="table-wrap"><table id="actionsTable"></table></div>
+        </details>
+        <details>
+          <summary>共通・ユニット倍率</summary>
+          <div id="multiplierFields" class="field-grid"></div>
+        </details>
+        <details>
+          <summary>クリティカル設定</summary>
+          <div id="criticalFields" class="field-grid"></div>
+        </details>
+        <details>
+          <summary>特殊設定</summary>
+          <div class="table-wrap"><table id="specialTable"></table></div>
+          <p class="hint">特殊設定はユニット固有処理で参照する項目です。値の意味は「設定・結果ブック」の特殊仕様メモを確認してください。</p>
+        </details>
+      </section>
+
+      <section class="results-panel" aria-label="計算結果">
+        <div class="results-heading">
+          <div><div class="eyebrow">SIMULATION</div><h2>結果</h2></div>
+          <button id="exportCsv" disabled>行動別結果をCSV保存</button>
+        </div>
+        <div id="resultCards" class="result-cards empty">
+          <p>設定後に「計算する」を押してください。初期の試行条件は1000秒・5回です。</p>
+        </div>
+        <section id="effectResults" class="effect-results" hidden aria-label="効果の平均影響">
+          <h3>効果の平均影響</h3>
+          <p class="hint">「1秒あたりの平均影響」は試行全体の時間平均です。継続率は効果が有効だった時間の割合です。</p>
+          <div class="table-wrap"><table id="effectTable"><thead><tr><th>効果</th><th>対象</th><th>内容</th><th>1秒あたりの平均影響</th><th>継続率</th></tr></thead><tbody></tbody></table></div>
+        </section>
+        <div class="table-wrap result-table-wrap">
+          <table id="resultTable"><thead><tr><th>行動</th><th>種類</th><th>平均回数</th><th>回数/秒</th><th>平均ダメージ</th><th>DPS</th><th>DPS割合</th></tr></thead><tbody></tbody></table>
+        </div>
+        <p class="hint">計算はこのブラウザ内で実行します。設定はこの端末のブラウザに保存し、JSONで書き出せます。</p>
+      </section>
+    </div>
+  </main>
+  <footer>シミュレーター本体：v45 · 対応レベル：Lv.6 / Lv.12</footer>
+</body>
+</html>
