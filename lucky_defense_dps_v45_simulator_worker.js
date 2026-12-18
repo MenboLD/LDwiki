@@ -8,7 +8,7 @@ self.onmessage=async e=>{
       runV45=await self.createV45Runner({loadPyodideFn:loadPyodide,sourceB64:self.V45_ENGINE_B64,onStatus:message=>self.postMessage({type:'status',message})});
     }
     self.postMessage({type:'status',message:'シミュレーションを実行しています…'});
-    const result=runV45({unitData:e.data.unitData,level:e.data.level,seed:12345});
+    const result=runV45({unitData:e.data.unitData,level:e.data.level,seed:e.data.seed});
     self.postMessage({type:'result',result});
   }catch(err){self.postMessage({type:'error',message:String(err?.message||err)})}
 };

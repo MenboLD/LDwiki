@@ -9,6 +9,7 @@ let workerReady = false;
 let mainThreadRunner = null;
 let mainThreadRunnerPromise = null;
 let lastResult = null;
+let previousSeed = null;
 
 const units = window.V45_UNIT_DATA.units;
 const numberUnitFields = [
@@ -25,6 +26,13 @@ const criticals = ['クリティカル率','物理クリティカル倍率','魔
 function unitByName(name){ return units.find(u => u.name === name) || units[0]; }
 function storageKey(){ return `${storagePrefix}${activeDraft.unit['ユニットID']}_Lv${levelSelect.value}`; }
 function clone(v){ return JSON.parse(JSON.stringify(v)); }
+function randomSeed(){
+  const values=new Uint32Array(1);
+  const seed=globalThis.crypto?.getRandomValues?globalThis.crypto.getRandomValues(values)[0]:Math.floor(Math.random()*0x100000000);
+  const next=seed>>>0;
+  previousSeed=next===previousSeed?(next+1)>>>0:next;
+  return previousSeed;
+}
 function selectedBase(){ return unitByName(unitSelect.value).levels[levelSelect.value]; }
 function normalizeDraft(d){
   // Older browser-saved Emily drafts had an empty ultimate threshold, which
@@ -172,7 +180,7 @@ function getWorker(){
 runButton.addEventListener('click',()=>{
   if(!activeDraft)return;
   persist();runButton.disabled=true;setStatus('計算エンジンを準備しています。初回は数十秒かかる場合があります。','loading');
-  const payload={unitData:activeDraft,level:Number(levelSelect.value),seed:12345};
+  const payload={unitData:activeDraft,level:Number(levelSelect.value),seed:randomSeed()};
   if(location.protocol==='file:'){
     runInMainThread(payload);return;
   }

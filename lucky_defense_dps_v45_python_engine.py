@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""ラッキー傭兵団 DPS シミュレーター 日本語版 v43
-- 27ユニットのLv6/Lv12設定と参照結果をユニット別Excelブックに統合
+"""ラッキー傭兵団 DPS シミュレーター 日本語版 v45
+- 28ユニットのLv6/Lv12設定と参照結果をユニット別Excelブックに統合
 - 統合ブック内のレベル別設定シートを --level 6 / --level 12 で選択可能
 - スキル属性ダメージは物理/魔法倍率×ユニット固有スキル属性補正で計算し、秘伝書ボーナスを加算
 - 防御減少倍率は物理ダメージにのみ適用
@@ -9,7 +9,7 @@
 """
 from __future__ import annotations
 
-SCRIPT_VERSION = "JP-combined-20261124-v43"
+SCRIPT_VERSION = "JP-combined-20261214-v45"
 
 import argparse
 import csv
@@ -40,6 +40,7 @@ DAMAGE_EFFECT_TRACKING_UNIT_IDS = {LEADER_ORC_SHAMAN_L6_ID} | GREAT_CAT_UNIT_IDS
 DRAGON_LEVEL_UNIT_IDS = {"DRAGON_L6", "DRAGON_L12"}
 BOSS_BIRD_TELLER_UNIT_IDS = {"BOSS_BIRD_TELLER_L6", "BOSS_BIRD_TELLER_L12"}
 SENNIN_KUN_UNIT_IDS = {"SENNIN_KUN_L6", "SENNIN_KUN_L12"}
+MAGIC_SCHOLAR_UNIT_IDS = {"MAGIC_SCHOLAR_L6", "MAGIC_SCHOLAR_L12"}
 
 
 def r6(value: float, digits: int = ROUND_DIGITS_DEFAULT) -> float:
@@ -287,6 +288,9 @@ class TrialResult:
     cat_magic_damage_bonus_pct_seconds: Dict[int, float] = field(default_factory=dict)
     lancelot_percentage_damage_by_source_by_second: Dict[str, Dict[int, float]] = field(default_factory=dict)
     emily_buff_count: int = 0
+    magic_scholar_accumulated_damage_total: float = 0.0
+    magic_scholar_echo_damage_total: float = 0.0
+    magic_scholar_echo_count: int = 0
     damage_taken_increase_pct_seconds: Dict[str, Dict[int, float]] = field(default_factory=dict)
     effect_active_frames_by_name: Dict[str, float] = field(default_factory=dict)
     effect_descriptors: Dict[str, Dict[str, Any]] = field(default_factory=dict)
@@ -853,10 +857,13 @@ class DPSSimulator:
         """妖精王エミリー：究極48Fモーション終了後から10秒間、各種能力を強化する。"""
         active_effects = [e for e in active_effects if e.effect_name != "妖精王エミリー_10秒強化"]
         end_frame = self._round(start_frame + 10.0 * FRAMES_PER_SECOND)
+        critical_rate_bonus = setting_float(self.input.special_settings, "究極_クリティカル率上昇幅%", 15.0) / 100.0
+        physical_crit_bonus = setting_float(self.input.special_settings, "究極_物理クリティカル倍率上昇幅%", 30.0) / 100.0
+        fairy_bow_bonus = setting_float(self.input.special_settings, "究極_妖精の弓倍率加算", 0.30)
         for stat, value, operation, target_damage_type in [
-            ("critical_rate", 0.30, "set", ""),
-            ("physical_crit_multiplier", 2.8, "set", "physical"),
-            ("speed_multiplier", 1.30, "multiply", ""),
+            ("critical_rate", critical_rate_bonus, "add", ""),
+            ("physical_crit_multiplier", physical_crit_bonus, "add", "physical"),
+            ("speed_bonus", fairy_bow_bonus, "add", ""),
         ]:
             active_effects.append(ActiveEffect(
                 effect_name="妖精王エミリー_10秒強化",
@@ -874,6 +881,20 @@ class DPSSimulator:
 
     def add_start_effects(self, action: ActionConfig, active_effects: List[ActiveEffect], now: float, serial: int) -> List[ActiveEffect]:
         uid = self.input.unit.unit_id
+        if uid in MAGIC_SCHOLAR_UNIT_IDS and action.action_kind == "ultimate":
+            active_effects = [e for e in active_effects if e.effect_name != "魔導学者ビリ_最終実験強化"]
+            multiplier = setting_float(self.input.special_settings, "最終実験_ダメージ倍率", 1.25 if uid.endswith("L6") else 1.5)
+            duration = setting_float(self.input.special_settings, "最終実験_持続秒", 10.0) * FRAMES_PER_SECOND
+            active_effects.append(ActiveEffect(
+                effect_name="魔導学者ビリ_最終実験強化",
+                effect_stat="final_damage_multiplier",
+                operation="multiply",
+                value=multiplier,
+                start_frame=now,
+                end_frame=self._round(now + duration),
+                applies_to_self_action=True,
+                created_serial=serial,
+            ))
         if uid in SENNIN_KUN_UNIT_IDS and action.action_kind == "ultimate":
             active_effects = [e for e in active_effects if e.effect_name != "仙人クン_究極全ダメージ1.5倍"]
             duration = setting_float(self.input.special_settings, "究極_効果持続秒", 10.0) * FRAMES_PER_SECOND
@@ -950,6 +971,9 @@ class DPSSimulator:
         return active_effects
 
     def final_speed(self, active_effects: List[ActiveEffect], action: ActionConfig, now: float, serial: int) -> float:
+        # 魔導学者ビリは妖精の弓・共有速度・速度効果を無視し、4.0固定。
+        if self.input.unit.unit_id in MAGIC_SCHOLAR_UNIT_IDS:
+            return 4.0
         speed_bonus = 0.0
         for eff in active_effects:
             if not self.effect_is_active_for_action(eff, action, now, serial):
@@ -1160,6 +1184,9 @@ class DPSSimulator:
                 * (skill_percent / 100.0)
                 * skill_type_factor
             )
+            if self.input.unit.unit_id == EMILY_KING_UNIT_ID and action.action_id == "EMILY_KING-0":
+                # Lv12特性は基本攻撃のうちスキル属性1400%部分だけに適用する。
+                skill_damage *= setting_float(self.input.special_settings, "Lv12特性_スキルダメージ倍率", 1.0)
 
         return {"basic_attr": basic_damage, "skill_attr": skill_damage}
 
@@ -1197,6 +1224,9 @@ class DPSSimulator:
             * m.final_damage_multiplier
             * snapshot.final_damage_multiplier_extra
         )
+        if self.input.unit.unit_id == EMILY_KING_UNIT_ID and action.action_id in {"EMILY_KING-1", "EMILY_KING-2"}:
+            # Lv12特性は基本攻撃以外のスキルA/Bダメージに適用する。
+            damage *= setting_float(self.input.special_settings, "Lv12特性_スキルダメージ倍率", 1.0)
         return self._round(damage)
 
     def select_action(self, gauge: float, counters: Dict[str, int], rng: random.Random, probability_multiplier: float = 1.0, probability_addition: float = 0.0) -> Tuple[ActionConfig, bool, bool]:
@@ -1535,6 +1565,7 @@ class DPSSimulator:
         fire = actions["15019-3"]
         mini_action = actions["15019-4"]
         king_action = actions["15019-5"]
+        tree_damage_multiplier = setting_float(self.input.special_settings, "樹木ダメージ倍率", 1.0)
 
         # 召喚物は辞書で保持。next_regular_duration はキング用。
         summons: List[Dict[str, Any]] = []
@@ -1681,23 +1712,23 @@ class DPSSimulator:
                 if s["type"] == "mini":
                     if rng.random() < thorn.probability:
                         result.probability_hit_count += 1
-                        self.add_chona_damage(result, thorn, rng, final_extra=1.35)
+                        self.add_chona_damage(result, thorn, rng, final_extra=tree_damage_multiplier)
                         result.action_counts[thorn.action_id] = result.action_counts.get(thorn.action_id, 0) + 1
                         s["next_action_frame"] = self._round(now + 64.0)
                     else:
-                        self.add_chona_damage(result, mini_action, rng, final_extra=1.35)
+                        self.add_chona_damage(result, mini_action, rng, final_extra=tree_damage_multiplier)
                         result.action_counts[mini_action.action_id] = result.action_counts.get(mini_action.action_id, 0) + 1
                         s["next_action_frame"] = self._round(now + 62.0)
                 else:
                     if rng.random() < giant_root.probability:
                         result.probability_hit_count += 1
-                        self.add_chona_damage(result, giant_root, rng, final_extra=1.35)
+                        self.add_chona_damage(result, giant_root, rng, final_extra=tree_damage_multiplier)
                         result.action_counts[giant_root.action_id] = result.action_counts.get(giant_root.action_id, 0) + 1
                         # 確率型スキルは通常42/52Fリズムを進めない。
                         s["next_action_frame"] = self._round(now + 62.0)
                     else:
                         duration = float(s.get("next_regular_duration", 52.0))
-                        self.add_chona_damage(result, king_action, rng, final_extra=1.35)
+                        self.add_chona_damage(result, king_action, rng, final_extra=tree_damage_multiplier)
                         result.action_counts[king_action.action_id] = result.action_counts.get(king_action.action_id, 0) + 1
                         s["next_regular_duration"] = 42.0 if duration == 52.0 else 52.0
                         s["next_action_frame"] = self._round(now + duration)
@@ -1793,6 +1824,9 @@ class DPSSimulator:
         bird_ultimate_buff_end_frame = 0.0
         sennin_orb_phase = 0.0
         sennin_orb_buff_end_frame = 0.0
+        scholar_overdrive_lock_end = 0.0
+        scholar_ultimate_end = 0.0
+        scholar_accumulated_damage = 0.0
 
         def refresh_vulnerability(source: str, start_frame: float, duration_frames: float, percent: float) -> None:
             source_intervals = vulnerability_intervals[source]
@@ -1803,13 +1837,18 @@ class DPSSimulator:
             else:
                 source_intervals.append((start_frame, new_end, percent))
 
-        def record_effect_overlap(name: str, stat: str, operation: str, value: float, effect_start: float, effect_end: float, segment_start: float, segment_end: float) -> None:
+        def record_effect_overlap(
+            name: str, stat: str, operation: str, value: float,
+            effect_start: float, effect_end: float, segment_start: float, segment_end: float,
+        ) -> None:
             overlap = max(0.0, min(segment_end, effect_end) - max(segment_start, effect_start))
             if overlap <= 0:
                 return
             result.effect_active_frames_by_name[name] = result.effect_active_frames_by_name.get(name, 0.0) + overlap
             descriptor_key = f"{name}::{stat}"
-            result.effect_descriptors.setdefault(descriptor_key, {"name": name, "stat": stat, "operation": operation, "value": value})
+            result.effect_descriptors.setdefault(descriptor_key, {
+                "name": name, "stat": stat, "operation": operation, "value": value,
+            })
 
         def refresh_cat_magic_buff(start_frame: float) -> None:
             duration = setting_float(self.input.special_settings, "ニャー_魔法ダメージ上昇持続秒", 3.0) * FRAMES_PER_SECOND
@@ -1822,6 +1861,23 @@ class DPSSimulator:
                 cat_magic_buff_intervals.append((start_frame, new_end, percent))
 
         while True:
+            if unit.unit_id in MAGIC_SCHOLAR_UNIT_IDS and scholar_ultimate_end > 0 and now >= scholar_ultimate_end - 1e-9:
+                # 10秒間の実ダメージ累積値の半分を、強化終了時にそのまま追加する。
+                burst_ratio = setting_float(self.input.special_settings, "最終実験_累積ダメージ反射割合", 0.5)
+                burst = self._round(scholar_accumulated_damage * burst_ratio)
+                result.magic_scholar_accumulated_damage_total = self._round(result.magic_scholar_accumulated_damage_total + scholar_accumulated_damage)
+                if burst > 0:
+                    result.total_damage = self._round(result.total_damage + burst)
+                    ult_action_id = f"{unit.unit_id}-3"
+                    result.action_damage[ult_action_id] = self._round(result.action_damage.get(ult_action_id, 0.0) + burst)
+                    result.target_damage["single"] = self._round(result.target_damage.get("single", 0.0) + burst)
+                    result.damage_type_damage["magic"] = self._round(result.damage_type_damage.get("magic", 0.0) + burst)
+                    result.attr_damage["ultimate_attr"] = self._round(result.attr_damage.get("ultimate_attr", 0.0) + burst)
+                    result.magic_scholar_echo_damage_total = self._round(result.magic_scholar_echo_damage_total + burst)
+                    result.magic_scholar_echo_count += 1
+                scholar_ultimate_end = 0.0
+                scholar_accumulated_damage = 0.0
+                active_effects = [e for e in active_effects if e.effect_name != "魔導学者ビリ_最終実験強化"]
             if unit.unit_id == "14002" and pulse_pending_damages:
                 due_now = [d for d in pulse_pending_damages if d <= now + 1e-9]
                 pulse_pending_damages = [d for d in pulse_pending_damages if d > now + 1e-9]
@@ -1854,6 +1910,12 @@ class DPSSimulator:
             action, did_prob_roll, did_prob_hit = self.select_action(
                 gauge, counters, rng, bird_probability_multiplier, bird_probability_addition
             )
+            if unit.unit_id in MAGIC_SCHOLAR_UNIT_IDS and action.action_id == f"{unit.unit_id}-1":
+                if now < scholar_overdrive_lock_end - 1e-9:
+                    # 強化中に再度当選したオーバードライブは、10Fの基本攻撃に置換する。
+                    action = self.basic_actions[0]
+                else:
+                    scholar_overdrive_lock_end = self._round(now + setting_float(self.input.special_settings, "オーバードライブ_置換時間秒", 3.0) * FRAMES_PER_SECOND)
 
             before_active_effects = [ActiveEffect(**e.__dict__) for e in active_effects]
             before_gauge = gauge
@@ -1874,6 +1936,9 @@ class DPSSimulator:
 
             if action.action_kind == "ultimate":
                 gauge = 0.0
+                if unit.unit_id in MAGIC_SCHOLAR_UNIT_IDS:
+                    scholar_ultimate_end = self._round(now + setting_float(self.input.special_settings, "最終実験_持続秒", 10.0) * FRAMES_PER_SECOND)
+                    scholar_accumulated_damage = 0.0
             gauge = self._round(gauge)
 
             active_effects = self.add_start_effects(action, active_effects, now, serial)
@@ -1894,14 +1959,27 @@ class DPSSimulator:
                     continue
                 effect_overlap_by_name[eff.effect_name] = max(effect_overlap_by_name.get(eff.effect_name, 0.0), overlap)
                 descriptor_key = f"{eff.effect_name}::{eff.effect_stat}"
-                result.effect_descriptors.setdefault(descriptor_key, {"name": eff.effect_name, "stat": eff.effect_stat, "operation": eff.operation, "value": eff.value})
+                result.effect_descriptors.setdefault(descriptor_key, {
+                    "name": eff.effect_name, "stat": eff.effect_stat,
+                    "operation": eff.operation, "value": eff.value,
+                })
             for effect_name, overlap in effect_overlap_by_name.items():
                 result.effect_active_frames_by_name[effect_name] = result.effect_active_frames_by_name.get(effect_name, 0.0) + overlap
             if unit.unit_id in BOSS_BIRD_TELLER_UNIT_IDS and now < bird_ultimate_buff_end_frame:
-                record_effect_overlap("ボス選鳥師_究極中スキル発動確率加算", "probability_addition", "add", setting_float(self.input.special_settings, "究極中スキル発動確率加算", 0.05), now, bird_ultimate_buff_end_frame, now, now + frames)
+                record_effect_overlap(
+                    "ボス選鳥師_究極中スキル発動確率加算", "probability_addition", "add",
+                    setting_float(self.input.special_settings, "究極中スキル発動確率加算", 0.05),
+                    now, bird_ultimate_buff_end_frame, now, now + frames,
+                )
             if unit.unit_id in SENNIN_KUN_UNIT_IDS and now < sennin_orb_buff_end_frame:
-                record_effect_overlap("仙人クン_スキルA火炎球ダメージ強化", "final_damage_multiplier", "multiply", 1.3, now, sennin_orb_buff_end_frame, now, now + frames)
-                record_effect_overlap("仙人クン_スキルA火炎球回転速度強化", "speed_multiplier", "multiply", 1.5, now, sennin_orb_buff_end_frame, now, now + frames)
+                record_effect_overlap(
+                    "仙人クン_スキルA火炎球ダメージ強化", "final_damage_multiplier", "multiply", 1.3,
+                    now, sennin_orb_buff_end_frame, now, now + frames,
+                )
+                record_effect_overlap(
+                    "仙人クン_スキルA火炎球回転速度強化", "speed_multiplier", "multiply", 1.5,
+                    now, sennin_orb_buff_end_frame, now, now + frames,
+                )
 
             if unit.unit_id in SENNIN_KUN_UNIT_IDS and action.action_id == f"{unit.unit_id}-1" and did_prob_hit:
                 sennin_orb_buff_end_frame = self._round(now + setting_float(self.input.special_settings, "スキルA_効果持続秒", 5.0) * FRAMES_PER_SECOND)
@@ -2053,6 +2131,8 @@ class DPSSimulator:
                     if event_damage > 0:
                         self.add_damage_to_breakdowns(result, action, event_snapshot, event_damage)
                 self.record_timed_ultimate_window_damage(result, damage, active_effects, before_now)
+                if unit.unit_id in MAGIC_SCHOLAR_UNIT_IDS and scholar_ultimate_end > before_now + 1e-9:
+                    scholar_accumulated_damage = self._round(scholar_accumulated_damage + damage)
             if unit.unit_id in SENNIN_KUN_UNIT_IDS and self.sennin_ult_bonus_action is not None and action.action_kind in {"basic", "probability_skill"} and (action.action_kind == "basic" or action.action_id == f"{unit.unit_id}-2"):
                 ult_active = any(e.effect_name == "仙人クン_究極全ダメージ1.5倍" and e.start_frame <= before_now < (e.end_frame or before_now) for e in active_effects)
                 if ult_active:
@@ -2186,6 +2266,9 @@ def summarize_results(results: List[TrialResult], sim: DPSSimulator) -> Dict[str
         "平均時間制究極効果中DPS": statistics.mean([(r.timed_ultimate_window_damage / r.elapsed_seconds) if r.elapsed_seconds > 0 else 0.0 for r in results]),
         "平均時間制究極効果中DPS割合": statistics.mean([(r.timed_ultimate_window_damage / r.elapsed_seconds) / r.dps if r.elapsed_seconds > 0 and r.dps > 0 else 0.0 for r in results]),
         "平均時間制究極効果中ダメージ発生回数": statistics.mean([r.timed_ultimate_window_action_count for r in results]),
+        "平均最終実験中累積ダメージ": statistics.mean([r.magic_scholar_accumulated_damage_total for r in results]),
+        "平均最終実験反射ダメージ": statistics.mean([r.magic_scholar_echo_damage_total for r in results]),
+        "平均最終実験反射回数": statistics.mean([r.magic_scholar_echo_count for r in results]),
         "平均猫パンチマナ回復量": statistics.mean([r.cat_mana_gain for r in results]),
         "平均SP獲得量": statistics.mean([r.cat_sp_gain for r in results]),
         "平均SP/秒": statistics.mean([(r.cat_sp_gain / r.elapsed_seconds) if r.elapsed_seconds > 0 else 0.0 for r in results]),
@@ -2342,15 +2425,19 @@ def summarize_results(results: List[TrialResult], sim: DPSSimulator) -> Dict[str
         summary["平均スキルA+B合計使用回数_秒間"] = (skill_uses / elapsed) if elapsed > 0 else 0.0
         summary["究極発動条件"] = f"スキルA+B合計{int(sim.input.unit.ultimate_max_gauge)}回ごと"
         summary["強化効果時間"] = "究極モーション終了後10秒"
-        summary["強化中クリティカル率"] = 0.30
-        summary["強化中物理クリティカル倍率"] = 2.8
-        summary["強化中攻撃速度"] = sim.input.unit.base_speed * 1.30
-        summary["強化中最終攻撃速度"] = (
-            sim.input.unit.base_speed * 1.30
-            * sim.input.unit.fairy_bow_multiplier
+        crit_rate_bonus = setting_float(sim.input.special_settings, "究極_クリティカル率上昇幅%", 15.0) / 100.0
+        physical_crit_bonus = setting_float(sim.input.special_settings, "究極_物理クリティカル倍率上昇幅%", 30.0) / 100.0
+        fairy_bow_bonus = setting_float(sim.input.special_settings, "究極_妖精の弓倍率加算", 0.30)
+        emily_skill_multiplier = setting_float(sim.input.special_settings, "Lv12特性_スキルダメージ倍率", 1.0)
+        summary["究極中クリティカル率"] = min(1.0, sim.input.critical.critical_rate + crit_rate_bonus)
+        summary["究極中物理クリティカル倍率"] = sim.input.critical.physical_crit_multiplier + physical_crit_bonus
+        summary["究極中妖精の弓倍率"] = sim.input.unit.fairy_bow_multiplier + fairy_bow_bonus
+        summary["究極中攻撃速度"] = sim.input.unit.base_speed * (sim.input.unit.fairy_bow_multiplier + fairy_bow_bonus)
+        summary["究極中最終攻撃速度"] = (
+            sim.input.unit.base_speed * (sim.input.unit.fairy_bow_multiplier + fairy_bow_bonus)
             * sim.input.unit.shared_speed_multiplier
         )
-        summary["Lv.12特性_スキル属性ダメージ補正"] = sim.input.multipliers.skill_attr_damage_multiplier
+        summary["Lv.12特性_スキルダメージ倍率"] = emily_skill_multiplier
         basic_action = next((a for a in sim.input.actions if a.action_id == "EMILY_KING-0"), None)
         summary["基本攻撃_基本攻撃属性部分倍率%"] = basic_action.basic_attr_component_percent if basic_action else 0.0
         summary["基本攻撃_スキル属性部分倍率%"] = basic_action.skill_attr_component_percent if basic_action else 0.0
@@ -2532,7 +2619,7 @@ def write_result_xlsx(results: List[TrialResult], summary: Dict[str, Any], sim: 
         "試行", "総ダメージ", "経過秒数", "DPS", "クリティカル回数", "確率抽選回数", "確率スキル発動回数", "規定回数スキル発動回数", "究極発動回数", "CT短縮発生回数", "CT短縮秒数", "斬首_単体回数", "斬首_範囲回数", "斬首_範囲クリティカル回数",
         "ミニ召喚スキル回数", "ミニ召喚数", "ミニ追加召喚成功回数", "ミニ時間切れ消失数", "ミニ究極素材消失数", "ミニ最大同時存在数", "キング召喚数", "キング時間切れ消失数", "キング最大同時存在数",
         "貫通抽選回数", "貫通発動回数", "幸運石生成数", "幸運石追加生成成功回数", "矢の抽出発動回数", "破裂の矢_防御値追加回数", "終末の時_15秒効果回数", "火炎の印発動回数", "過熱効果回数", "過熱遅延ダメージ回数", "過熱中実ダメージ", "過熱中ダメージ2倍差分", "過熱遅延32000%ダメージ", "時間制究極効果中ダメージ", "時間制究極効果中ダメージ発生回数",
-        "猫パンチマナ回復量", "SP獲得量", "妖精王エミリー強化発動回数"
+        "猫パンチマナ回復量", "SP獲得量", "妖精王エミリー強化発動回数", "最終実験中累積ダメージ", "最終実験反射ダメージ", "最終実験反射回数"
     ]
     fields = base_fields + [f"回数_{action_map[aid].action_name}" for aid in action_ids] + [f"ダメージ_{action_map[aid].action_name}" for aid in action_ids]
     ws.append(fields)
@@ -2540,7 +2627,7 @@ def write_result_xlsx(results: List[TrialResult], summary: Dict[str, Any], sim: 
         row = [
             r.trial_index, r.total_damage, r.elapsed_seconds, r.dps, r.critical_count, r.probability_roll_count, r.probability_hit_count, r.count_skill_cast_count, r.ultimate_cast_count, r.ct_reduction_count, r.ct_reduction_seconds, r.ultimate_single_count, r.ultimate_area_count, r.ultimate_area_critical_count,
             r.mini_summon_skill_cast_count, r.mini_summon_count, r.mini_bonus_summon_count, r.mini_time_expire_count, r.mini_ultimate_consume_count, r.mini_max_alive_count, r.king_summon_count, r.king_time_expire_count, r.king_max_alive_count,
-            r.rei_pierce_roll_count, r.rei_pierce_hit_count, r.lucky_stone_count, r.lucky_stone_bonus_count, r.topvein_arrow_extract_count, r.topvein_burst_extra_count, r.topvein_ultimate_buff_count, r.maou_fire_mark_count, r.pulse_overheat_buff_count, r.pulse_overheat_delayed_damage_count, r.pulse_overheat_window_actual_damage, r.pulse_overheat_boost_gain_damage, r.pulse_overheat_delayed_damage_total, r.timed_ultimate_window_damage, r.timed_ultimate_window_action_count, r.cat_mana_gain, r.cat_sp_gain, r.emily_buff_count
+            r.rei_pierce_roll_count, r.rei_pierce_hit_count, r.lucky_stone_count, r.lucky_stone_bonus_count, r.topvein_arrow_extract_count, r.topvein_burst_extra_count, r.topvein_ultimate_buff_count, r.maou_fire_mark_count, r.pulse_overheat_buff_count, r.pulse_overheat_delayed_damage_count, r.pulse_overheat_window_actual_damage, r.pulse_overheat_boost_gain_damage, r.pulse_overheat_delayed_damage_total, r.timed_ultimate_window_damage, r.timed_ultimate_window_action_count, r.cat_mana_gain, r.cat_sp_gain, r.emily_buff_count, r.magic_scholar_accumulated_damage_total, r.magic_scholar_echo_damage_total, r.magic_scholar_echo_count
         ]
         row.extend([r.action_counts.get(aid, 0) for aid in action_ids])
         row.extend([r.action_damage.get(aid, 0.0) for aid in action_ids])
@@ -2583,12 +2670,12 @@ def write_result_xlsx(results: List[TrialResult], summary: Dict[str, Any], sim: 
     unit = sim.input.unit
     for k, v in [
         ("ユニットID", unit.unit_id), ("ユニット名", unit.unit_name), ("基礎攻撃力", unit.base_attack),
-        ("基礎攻撃速度", unit.base_speed), ("妖精の弓倍率", unit.fairy_bow_multiplier), ("最終攻撃速度", unit.base_speed * unit.fairy_bow_multiplier * unit.shared_speed_multiplier),
+        ("基礎攻撃速度", unit.base_speed), ("妖精の弓倍率", unit.fairy_bow_multiplier), ("最終攻撃速度", 4.0 if unit.unit_id in MAGIC_SCHOLAR_UNIT_IDS else unit.base_speed * unit.fairy_bow_multiplier * unit.shared_speed_multiplier),
         ("究極タイプ", unit.ultimate_type), ("究極必要値", unit.ultimate_max_gauge), ("究極使用", "ON" if ultimate_enabled(sim.input.special_settings) else "OFF"), ("試行秒数", unit.trial_seconds), ("試行回数", unit.trial_count),
     ]:
         ws.append([k, v])
     if unit.unit_id == EMILY_KING_UNIT_ID:
-        ws.append(["Lv.12特性_スキル属性ダメージ補正", sim.input.multipliers.skill_attr_damage_multiplier])
+        ws.append(["Lv.12特性_スキルダメージ倍率", setting_float(sim.input.special_settings, "Lv12特性_スキルダメージ倍率", 1.0)])
     ws.append([])
     ws.append(["行動ID", "行動名", "種類", "ダメージ倍率%", "固定フレーム", "発動確率", "必要回数", "対象", "ダメージ種別", "備考", "基本攻撃属性部分倍率%", "スキル属性部分倍率%"])
     for a in sim.input.actions:
@@ -2613,6 +2700,13 @@ def write_result_xlsx(results: List[TrialResult], summary: Dict[str, Any], sim: 
         ws.append(["スキルB強化", "B効果中に発動するトリックトークンは基本1000%部分に110%を加算。印による追加2600%には加算しない。"])
         probability_addition = setting_float(sim.input.special_settings, "究極中スキル発動確率加算", 0.05)
         ws.append(["究極効果", f"マナ{unit.ultimate_max_gauge:g}で30000%魔法ダメージ。発動時から12秒間、スキルA/Bの発動確率にそれぞれ{probability_addition*100:g}ポイント加算。効果中にトリックトークンが発動するたび残り時間を0.8秒延長。"])
+    if unit.unit_id in MAGIC_SCHOLAR_UNIT_IDS:
+        ws.append([])
+        ws.append(["魔導学者ビリ特殊仕様", "内容"])
+        ws.append(["攻撃速度", "妖精の弓倍率・共有速度倍率・その他速度効果を無視し、常に4.0固定。"])
+        ws.append(["基本攻撃", "2000%。基本攻撃属性とスキル属性を持つ魔法ダメージ。"])
+        ws.append(["オーバードライブ", "16000%魔法ダメージ、10F。発動から3秒以内に再当選した場合は10Fの基本攻撃へ置換。"])
+        ws.append(["最終実験", f"マナ{unit.ultimate_max_gauge:g}で発動。{setting_float(sim.input.special_settings, '最終実験_持続秒', 10.0):g}秒間、全ダメージを{setting_float(sim.input.special_settings, '最終実験_ダメージ倍率', 1.25 if unit.unit_id.endswith('L6') else 1.5):g}倍。その間に与えたダメージ合計の{setting_float(sim.input.special_settings, '最終実験_累積ダメージ反射割合', 0.5):.0%}を、効果終了時に追加ダメージとして発生。"])
     if unit.unit_id in LANCELOT_UNIT_IDS:
         ws.append([])
         ws.append(["騎士ランスロット特殊仕様", "内容"])
@@ -2719,9 +2813,9 @@ def write_result_xlsx(results: List[TrialResult], summary: Dict[str, Any], sim: 
         ws.append(["究極発動条件", f"スキルAとスキルBの合計使用回数が{int(unit.ultimate_max_gauge)}回に達するたびに発動。"])
         ws.append(["究極モーション", "48F。ダメージなし。"])
         ws.append(["基本攻撃属性内訳", "基本攻撃1500%のうち、100%は基本攻撃属性、1400%はスキル属性として別々に倍率計算する。クリティカル判定は1回の基本攻撃につき共通。"])
-        ws.append(["Lv.12特性", f"エミリーが発するスキル属性ダメージに{sim.input.multipliers.skill_attr_damage_multiplier:g}倍補正。基本攻撃のスキル属性1400%部分、スキルA、スキルBに適用。"])
-        ws.append(["強化効果", "究極モーション終了後から10秒間。クリティカル率30%、物理クリティカル倍率2.8倍、攻撃速度は基礎1.65から2.145（1.3倍）。"])
-        ws.append(["攻撃速度計算", "強化中は基礎攻撃速度を1.3倍し、その後に妖精の弓倍率・共有攻撃速度倍率を乗算。スキルA/Bの固定32Fは変更しない。"])
+        ws.append(["Lv.12特性", f"基本攻撃のスキル属性1400%部分とスキルA/Bダメージに{setting_float(sim.input.special_settings, 'Lv12特性_スキルダメージ倍率', 1.0):g}倍補正。基本攻撃属性100%部分とLv6には適用しない。"])
+        ws.append(["強化効果", f"究極モーション終了後から10秒間。基礎クリティカル率{sim.input.critical.critical_rate*100:g}%に{setting_float(sim.input.special_settings, '究極_クリティカル率上昇幅%', 15.0):g}ポイント加算、物理クリティカル倍率{sim.input.critical.physical_crit_multiplier:g}に{setting_float(sim.input.special_settings, '究極_物理クリティカル倍率上昇幅%', 30.0)/100:g}加算、妖精の弓倍率{sim.input.unit.fairy_bow_multiplier:g}に{setting_float(sim.input.special_settings, '究極_妖精の弓倍率加算', 0.30):g}加算。"])
+        ws.append(["攻撃速度計算", "究極中は妖精の弓倍率に0.30を加算。その後に共有攻撃速度倍率を乗算。スキルA/Bの固定32Fは変更しない。"])
     apply_header_style(ws)
     for cell in ws[13] if ws.max_row >= 13 else []:
         cell.fill = PatternFill("solid", fgColor="5B9BD5")
@@ -2767,7 +2861,7 @@ def print_summary(summary: Dict[str, Any], sim: DPSSimulator) -> None:
     if sim.input.unit.unit_id == EMILY_KING_UNIT_ID:
         print(f"平均スキルA+B合計使用回数: {summary['平均スキルA+B合計使用回数']:.3f}")
         print(f"平均妖精王エミリー強化発動回数: {summary['平均妖精王エミリー強化発動回数']:.3f}")
-        print(f"Lv.12特性スキル属性ダメージ補正: {summary['Lv.12特性_スキル属性ダメージ補正']:.3f}倍")
+        print(f"Lv.12特性スキルダメージ倍率: {summary['Lv.12特性_スキルダメージ倍率']:.3f}倍")
         print(f"基本攻撃属性内訳: {summary['基本攻撃_基本攻撃属性部分倍率%']:.0f}% + スキル属性{summary['基本攻撃_スキル属性部分倍率%']:.0f}%")
         print(f"平均時間制究極効果中DPS: {summary['平均時間制究極効果中DPS']:.3f}")
         print(f"平均時間制究極効果中DPS割合: {summary['平均時間制究極効果中DPS割合']:.3%}")
