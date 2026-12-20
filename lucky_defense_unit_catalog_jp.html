@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f5f7fb">
+  <title>ラッキー傭兵団 ユニット図鑑</title>
+  <link rel="stylesheet" href="ld_unit_catalog_styles.css">
+  <script src="ld_unit_catalog_data.js"></script>
+  <script defer src="ld_unit_catalog_app.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="site-header">
+      <div class="brand-mark" aria-hidden="true">L</div>
+      <h1>ユニット図鑑</h1>
+      <span class="header-caption">LUCKY DEFENSE</span>
+    </header>
+    <section class="selector-bar" aria-label="ユニット選択">
+      <label><span>レアリティ</span><select id="rarity-filter" aria-label="レアリティ"></select></label>
+      <label class="unit-choice"><span>ユニット</span><select id="unit-select" aria-label="ユニット"></select></label>
+    </section>
+    <section class="unit-heading" id="unit-heading"></section>
+    <nav class="tab-nav" id="tab-nav" aria-label="表示情報"></nav>
+    <main class="content-viewport" id="content-viewport" data-tab="basic">
+      <div id="unit-content"></div>
+    </main>
+  </div>
+</body>
+</html>
