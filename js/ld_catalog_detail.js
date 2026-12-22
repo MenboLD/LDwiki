@@ -6,7 +6,7 @@ import {
   getCooldownText,
 } from './ld_catalog_core.js';
 
-export function createDetailView({ store, data, unitIndex, renderUnitImage, heading, nav, viewport, content }) {
+export function createDetailView({ store, data, unitIndex, counterpartIndex, renderUnitImage, heading, nav, viewport, content }) {
   const getBasicValue = (value, digits) => {
     if (value === null || value === undefined || value === '' || Number(value) === 0) return '－';
     return digits === undefined ? escapeHtml(value) : formatFixed(value, digits);
@@ -123,8 +123,14 @@ export function createDetailView({ store, data, unitIndex, renderUnitImage, head
       return;
     }
 
+    const counterpartButtons = (counterpartIndex.get(Number(unit.id)) || [])
+      .map((id) => unitIndex.get(Number(id)))
+      .filter(Boolean)
+      .map((counterpart) => `<button type="button" class="unit-counterpart-button" data-unit-id="${Number(counterpart.id)}" aria-label="${escapeHtml(counterpart.name)}の情報へ切替" title="${escapeHtml(counterpart.name)}">${renderUnitImage(counterpart.id, counterpart.name, 'unit-icon-counterpart')}</button>`)
+      .join('');
     heading.innerHTML = `${renderUnitImage(unit.id, unit.name, 'unit-icon-heading')}
-      <div class="unit-heading-copy"><div class="unit-subtitle">${escapeHtml(unit.rarity)} UNIT</div><h2>${escapeHtml(unit.name)}</h2></div>`;
+      <div class="unit-heading-copy"><div class="unit-subtitle">${escapeHtml(unit.rarity)} UNIT</div><h2>${escapeHtml(unit.name)}</h2></div>
+      ${counterpartButtons ? `<div class="unit-counterpart-links" aria-label="対応する神話・不滅ユニット">${counterpartButtons}</div>` : ''}`;
     renderTabs(unit);
 
     const views = {
@@ -142,6 +148,10 @@ export function createDetailView({ store, data, unitIndex, renderUnitImage, head
   nav.addEventListener('click', (event) => {
     const button = event.target.closest('[data-tab]');
     if (button) store.set('detailTab', button.dataset.tab);
+  });
+  heading.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-unit-id]');
+    if (button) store.set('unitId', Number(button.dataset.unitId));
   });
 
   store.subscribe('view', render);

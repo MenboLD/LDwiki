@@ -3,11 +3,13 @@ import { createDrawer } from './ld_catalog_drawer.js';
 import { createUnitPicker } from './ld_catalog_unit_picker.js';
 import { createDetailView } from './ld_catalog_detail.js';
 import { createUnitTable } from './ld_catalog_table.js';
+import { createCounterpartIndex } from './ld_catalog_relationships.js';
 
 const data = window.LD_UNIT_CATALOG;
 if (!data?.units?.length) throw new Error('ユニット図鑑データを読み込めませんでした。');
 
 const unitIndex = createUnitIndex(data.units);
+const counterpartIndex = createCounterpartIndex(data.units);
 const renderUnitImage = createIconRenderer(data.iconIds || []);
 const firstUnit = [...data.units].sort((left, right) => Number(left.id) - Number(right.id))[0];
 const store = createStore({
@@ -42,6 +44,10 @@ const elements = {
   columnSettingsOpen: document.getElementById('column-settings-open'),
   columnSettingsClose: document.getElementById('column-settings-close'),
   columnSettingsList: document.getElementById('column-settings-list'),
+  unitConfirmation: document.getElementById('unit-confirmation'),
+  unitConfirmationMessage: document.getElementById('unit-confirmation-message'),
+  unitConfirmationAccept: document.getElementById('unit-confirmation-accept'),
+  unitConfirmationCancel: document.getElementById('unit-confirmation-cancel'),
 };
 
 createDrawer({
@@ -68,6 +74,7 @@ createDetailView({
   store,
   data,
   unitIndex,
+  counterpartIndex,
   renderUnitImage,
   heading: elements.heading,
   nav: elements.tabNav,
@@ -87,6 +94,11 @@ createUnitTable({
   settingsOpenButton: elements.columnSettingsOpen,
   settingsCloseButton: elements.columnSettingsClose,
   settingsList: elements.columnSettingsList,
+  confirmationDialog: elements.unitConfirmation,
+  confirmationMessage: elements.unitConfirmationMessage,
+  confirmationAcceptButton: elements.unitConfirmationAccept,
+  confirmationCancelButton: elements.unitConfirmationCancel,
+  store,
 });
 
 function renderView(view) {

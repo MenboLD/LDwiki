@@ -38,3 +38,20 @@
 .column-move-button:disabled{color:#b8c0ca;background:#f1f3f5;cursor:default}
 @media(min-width:760px){.all-toolbar{grid-template-columns:1fr auto;align-items:center;padding:8px 12px}.rarity-checks{gap:7px}.rarity-toggle{min-height:34px;font-size:11px}.all-table th:first-child,.all-table td:first-child{width:48px;min-width:48px;max-width:48px}.unit-icon-table{width:30px;height:30px;flex-basis:30px}}
 @media(max-width:370px){.all-toolbar{padding:6px 5px;gap:6px}.rarity-checks{gap:3px}.rarity-toggle{min-height:29px}}
+
+/* Browser zoom gestures are disabled while native pointer events remain available. */
+html,body{touch-action:pan-x pan-y}
+.unit-counterpart-links{margin-left:auto;display:flex;align-items:center;justify-content:flex-end;gap:4px;flex:0 0 auto}
+.unit-counterpart-button{width:38px;height:38px;display:grid;place-items:center;padding:2px;border:1px solid #d8e0e9;background:#f8fafc;color:var(--ink);cursor:pointer}
+.unit-counterpart-button:hover,.unit-counterpart-button:focus-visible{border-color:#577ba5;background:var(--blue-soft)}
+.unit-icon-counterpart{width:32px;height:32px;object-fit:contain}
+.unit-confirmation-dialog{width:min(88vw,390px);max-width:none;padding:0;border:1px solid var(--line);background:#fff;color:var(--ink);box-shadow:0 16px 50px rgba(18,35,58,.22)}
+.unit-confirmation-dialog::backdrop{background:rgba(17,29,47,.5)}
+.confirmation-content{padding:16px}
+.confirmation-content>small{font-size:9px;letter-spacing:.14em;color:#8290a3}
+.confirmation-content h2{margin:4px 0 0;font-size:16px}
+.confirmation-content p{margin:16px 0;overflow-wrap:anywhere;font-size:14px}
+.confirmation-actions{display:flex;justify-content:flex-end;gap:8px}
+.confirmation-actions button{min-width:76px;min-height:36px;padding:5px 12px;border:1px solid #cbd5e1;background:#f7f9fc;color:var(--ink);font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.confirmation-actions button:last-child{border-color:#284f7e;background:#315d91;color:#fff}
+@media(max-width:370px){.unit-counterpart-button{width:34px;height:34px}.unit-icon-counterpart{width:28px;height:28px}.unit-heading{gap:5px}.unit-heading h2{font-size:14px}}
