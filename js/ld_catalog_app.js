@@ -35,10 +35,13 @@ const elements = {
   pickerClose: document.getElementById('picker-close'),
   currentUnitName: document.getElementById('current-unit-name'),
   rarityChecks: document.getElementById('rarity-checks'),
-  search: document.getElementById('all-search'),
   tableStatus: document.getElementById('table-status'),
   tableHead: document.getElementById('all-table-head'),
   tableBody: document.getElementById('all-table-body'),
+  columnSettings: document.getElementById('column-settings'),
+  columnSettingsOpen: document.getElementById('column-settings-open'),
+  columnSettingsClose: document.getElementById('column-settings-close'),
+  columnSettingsList: document.getElementById('column-settings-list'),
 };
 
 createDrawer({
@@ -77,10 +80,13 @@ createUnitTable({
   unitIndex,
   renderUnitImage,
   checks: elements.rarityChecks,
-  search: elements.search,
   status: elements.tableStatus,
   tableHead: elements.tableHead,
   tableBody: elements.tableBody,
+  settingsDialog: elements.columnSettings,
+  settingsOpenButton: elements.columnSettingsOpen,
+  settingsCloseButton: elements.columnSettingsClose,
+  settingsList: elements.columnSettingsList,
 });
 
 function renderView(view) {
