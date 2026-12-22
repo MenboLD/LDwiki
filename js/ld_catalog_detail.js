@@ -77,6 +77,16 @@ export function createDetailView({ store, data, unitIndex, counterpartIndex, ren
     </div>`).join('')}</div>`;
   };
 
+  const renderUniqueAbilities = (unit) => {
+    if (!unit.uniqueAbilities?.length) return '<div class="empty">固有能力データがありません。</div>';
+    return `<table class="unique-ability-table"><thead><tr><th>商品名</th><th>出現率</th><th>コスト</th><th>説明文</th></tr></thead><tbody>${unit.uniqueAbilities.map((item) => `<tr>
+      <th scope="row">${escapeHtml(item.productName)}</th>
+      <td>${formatFixed(item.appearanceRate, 2)}%</td>
+      <td>${formatNumber(item.cost)}</td>
+      <td>${escapeHtml(item.description)}</td>
+    </tr>`).join('')}</tbody></table>`;
+  };
+
   const renderAwakening = (unit) => unit.awakeningCondition
     ? `<div class="awakening-condition">${escapeHtml(unit.awakeningCondition)}</div>`
     : '<div class="empty">覚醒条件の情報がありません。</div>';
@@ -100,6 +110,7 @@ export function createDetailView({ store, data, unitIndex, counterpartIndex, ren
 
   const renderTabs = (unit) => {
     const tabs = [['basic', '基本情報'], ['skills', 'スキル'], ['unlocks', 'レベル解放']];
+    if (unit.uniqueAbilities?.length) tabs.splice(2, 0, ['uniqueAbilities', '固有能力']);
     if (unit.rarity === '神話') tabs.push(['treasure', '財宝']);
     if (unit.rarity === '不滅') tabs.push(['awakening', '覚醒条件']);
     if (!tabs.some(([id]) => id === store.get('detailTab'))) store.set('detailTab', 'basic');
@@ -136,6 +147,7 @@ export function createDetailView({ store, data, unitIndex, counterpartIndex, ren
     const views = {
       basic: () => renderBasicInfo(unit),
       skills: () => renderSkills(unit),
+      uniqueAbilities: () => renderUniqueAbilities(unit),
       unlocks: () => renderLevelUnlocks(unit),
       awakening: () => renderAwakening(unit),
       treasure: () => renderTreasure(unit),
