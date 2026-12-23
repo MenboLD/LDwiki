@@ -78,13 +78,23 @@ export function createDetailView({ store, data, unitIndex, counterpartIndex, ren
   };
 
   const renderUniqueAbilities = (unit) => {
-    if (!unit.uniqueAbilities?.length) return '<div class="empty">固有能力データがありません。</div>';
-    return `<table class="unique-ability-table"><thead><tr><th>商品名</th><th>出現率</th><th>コスト</th><th>説明文</th></tr></thead><tbody>${unit.uniqueAbilities.map((item) => `<tr>
-      <th scope="row">${escapeHtml(item.productName)}</th>
-      <td>${formatFixed(item.appearanceRate, 2)}%</td>
-      <td>${formatNumber(item.cost)}</td>
-      <td>${escapeHtml(item.description)}</td>
-    </tr>`).join('')}</tbody></table>`;
+    const tables = [];
+    if (unit.uniqueAbilities?.length) {
+      tables.push(`<section class="unique-ability-section"><table class="unique-ability-table monopoly-ability-table"><thead><tr><th>説明文</th><th>出現率</th><th>コスト</th></tr></thead><tbody>${unit.uniqueAbilities.map((item) => `<tr>
+        <td>${escapeHtml(item.description)}</td><td>${formatFixed(item.appearanceRate, 2)}%</td><td>${formatNumber(item.cost)}</td>
+      </tr>`).join('')}</tbody></table></section>`);
+    }
+    for (const section of unit.uniqueAbilitySections || []) {
+      const columns = section.columns || [];
+      const header = columns.map((column) => `<th scope="col">${escapeHtml(column.label)}${column.help ? `<button type="button" class="ability-help-toggle" aria-label="${escapeHtml(column.label)}の説明" aria-expanded="false">?</button><span class="ability-help" hidden>${escapeHtml(column.help)}</span>` : ''}</th>`).join('');
+      const body = (section.rows || []).map((row) => `<tr>${columns.map((column) => {
+        const value = row[column.key];
+        const text = value === null || value === undefined || value === '' ? '－' : `${escapeHtml(value)}${column.suffix || ''}`;
+        return `<td>${text}</td>`;
+      }).join('')}</tr>`).join('');
+      tables.push(`<section class="unique-ability-section">${section.title ? `<h3>${escapeHtml(section.title)}</h3>` : ''}<table class="unique-ability-table custom-ability-table cols-${columns.length}"><thead><tr>${header}</tr></thead><tbody>${body}</tbody></table></section>`);
+    }
+    return tables.join('') || '<div class="empty">固有能力データがありません。</div>';
   };
 
   const renderAwakening = (unit) => unit.awakeningCondition
@@ -110,7 +120,7 @@ export function createDetailView({ store, data, unitIndex, counterpartIndex, ren
 
   const renderTabs = (unit) => {
     const tabs = [['basic', '基本情報'], ['skills', 'スキル'], ['unlocks', 'レベル解放']];
-    if (unit.uniqueAbilities?.length) tabs.splice(2, 0, ['uniqueAbilities', '固有能力']);
+    if (unit.uniqueAbilities?.length || unit.uniqueAbilitySections?.length) tabs.splice(2, 0, ['uniqueAbilities', '固有能力']);
     if (unit.rarity === '神話') tabs.push(['treasure', '財宝']);
     if (unit.rarity === '不滅') tabs.push(['awakening', '覚醒条件']);
     if (!tabs.some(([id]) => id === store.get('detailTab'))) store.set('detailTab', 'basic');
@@ -164,6 +174,14 @@ export function createDetailView({ store, data, unitIndex, counterpartIndex, ren
   heading.addEventListener('click', (event) => {
     const button = event.target.closest('[data-unit-id]');
     if (button) store.set('unitId', Number(button.dataset.unitId));
+  });
+  content.addEventListener('click', (event) => {
+    const button = event.target.closest('.ability-help-toggle');
+    if (!button) return;
+    const help = button.nextElementSibling;
+    const expanded = button.getAttribute('aria-expanded') === 'true';
+    button.setAttribute('aria-expanded', String(!expanded));
+    if (help) help.hidden = expanded;
   });
 
   store.subscribe('view', render);
