@@ -80,19 +80,26 @@ export function createDetailView({ store, data, unitIndex, counterpartIndex, ren
   const renderUniqueAbilities = (unit) => {
     const tables = [];
     if (unit.uniqueAbilities?.length) {
-      tables.push(`<section class="unique-ability-section"><table class="unique-ability-table monopoly-ability-table"><thead><tr><th>説明文</th><th>出現率</th><th>コスト</th></tr></thead><tbody>${unit.uniqueAbilities.map((item) => `<tr>
+      tables.push(`<section class="unique-ability-section"><div class="unique-table-scroll"><table class="unique-ability-table monopoly-ability-table"><colgroup><col class="monopoly-description-column"><col class="monopoly-rate-column"><col class="monopoly-cost-column"></colgroup><thead><tr><th>説明文</th><th>出現率</th><th>コスト</th></tr></thead><tbody>${unit.uniqueAbilities.map((item) => `<tr>
         <td>${escapeHtml(item.description)}</td><td>${formatFixed(item.appearanceRate, 2)}%</td><td>${formatNumber(item.cost)}</td>
-      </tr>`).join('')}</tbody></table></section>`);
+      </tr>`).join('')}</tbody></table></div></section>`);
     }
     for (const section of unit.uniqueAbilitySections || []) {
       const columns = section.columns || [];
       const header = columns.map((column) => `<th scope="col">${escapeHtml(column.label)}${column.help ? `<button type="button" class="ability-help-toggle" aria-label="${escapeHtml(column.label)}の説明" aria-expanded="false">?</button><span class="ability-help" hidden>${escapeHtml(column.help)}</span>` : ''}</th>`).join('');
       const body = (section.rows || []).map((row) => `<tr>${columns.map((column) => {
         const value = row[column.key];
-        const text = value === null || value === undefined || value === '' ? '－' : `${escapeHtml(value)}${column.suffix || ''}`;
-        return `<td>${text}</td>`;
+        let text = value === null || value === undefined || value === '' ? '－' : `${escapeHtml(value)}${column.suffix || ''}`;
+        if (column.format === 'percent') text = Number(value) === 0 ? '－' : `${Number(value).toFixed(2)}%`;
+        const multiline = row['宝物名称'] === '完璧なおもちゃ' && column.key === '効果';
+        return `<td${multiline ? ' class="treasure-effect-multiline"' : ''}>${text}</td>`;
       }).join('')}</tr>`).join('');
-      tables.push(`<section class="unique-ability-section">${section.title ? `<h3>${escapeHtml(section.title)}</h3>` : ''}<table class="unique-ability-table custom-ability-table cols-${columns.length}"><thead><tr>${header}</tr></thead><tbody>${body}</tbody></table></section>`);
+      const table = `<div class="unique-table-scroll"><table class="unique-ability-table custom-ability-table cols-${columns.length}"><thead><tr>${header}</tr></thead><tbody>${body}</tbody></table></div>`;
+      if (unit.id === 15012) {
+        tables.push(`<details class="unique-ability-accordion"><summary>${escapeHtml(section.title || '固有能力')}</summary>${table}</details>`);
+      } else {
+        tables.push(`<section class="unique-ability-section">${section.title ? `<h3>${escapeHtml(section.title)}</h3>` : ''}${table}</section>`);
+      }
     }
     return tables.join('') || '<div class="empty">固有能力データがありません。</div>';
   };
