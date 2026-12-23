@@ -177,11 +177,29 @@ export function createDetailView({ store, data, unitIndex, counterpartIndex, ren
   });
   content.addEventListener('click', (event) => {
     const button = event.target.closest('.ability-help-toggle');
-    if (!button) return;
+    if (!button) {
+      content.querySelectorAll('.ability-help-toggle[aria-expanded="true"]').forEach((openButton) => {
+        openButton.setAttribute('aria-expanded', 'false');
+        if (openButton.nextElementSibling) openButton.nextElementSibling.hidden = true;
+      });
+      return;
+    }
+    content.querySelectorAll('.ability-help-toggle[aria-expanded="true"]').forEach((openButton) => {
+      if (openButton === button) return;
+      openButton.setAttribute('aria-expanded', 'false');
+      if (openButton.nextElementSibling) openButton.nextElementSibling.hidden = true;
+    });
     const help = button.nextElementSibling;
     const expanded = button.getAttribute('aria-expanded') === 'true';
     button.setAttribute('aria-expanded', String(!expanded));
     if (help) help.hidden = expanded;
+  });
+  document.addEventListener('click', (event) => {
+    if (event.target.closest('.ability-help-toggle')) return;
+    content.querySelectorAll('.ability-help-toggle[aria-expanded="true"]').forEach((button) => {
+      button.setAttribute('aria-expanded', 'false');
+      if (button.nextElementSibling) button.nextElementSibling.hidden = true;
+    });
   });
 
   store.subscribe('view', render);
