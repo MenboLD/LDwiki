@@ -95,7 +95,7 @@ export function createDetailView({ store, data, unitIndex, counterpartIndex, ren
         return `<td${multiline ? ' class="treasure-effect-multiline"' : ''}>${text}</td>`;
       }).join('')}</tr>`).join('');
       const table = `<div class="unique-table-scroll"><table class="unique-ability-table custom-ability-table cols-${columns.length}"><thead><tr>${header}</tr></thead><tbody>${body}</tbody></table></div>`;
-      if (unit.id === 15012) {
+      if (section.accordion || unit.id === 15012) {
         tables.push(`<details class="unique-ability-accordion"><summary>${escapeHtml(section.title || '固有能力')}</summary>${table}</details>`);
       } else {
         tables.push(`<section class="unique-ability-section">${section.title ? `<h3>${escapeHtml(section.title)}</h3>` : ''}${table}</section>`);
