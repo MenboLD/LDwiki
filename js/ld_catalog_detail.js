@@ -90,11 +90,13 @@ export function createDetailView({ store, data, unitIndex, counterpartIndex, ren
       const body = (section.rows || []).map((row) => `<tr>${columns.map((column) => {
         const value = row[column.key];
         let text = value === null || value === undefined || value === '' ? '－' : `${escapeHtml(value)}${column.suffix || ''}`;
-        if (column.format === 'percent') text = Number(value) === 0 ? '－' : `${Number(value).toFixed(2)}%`;
+        if (column.format === 'percent') text = Number(value) === 0 && column.zeroDash ? '－' : `${Number(value).toFixed(2)}%`;
         const multiline = row['宝物名称'] === '完璧なおもちゃ' && column.key === '効果';
         return `<td${multiline ? ' class="treasure-effect-multiline"' : ''}>${text}</td>`;
       }).join('')}</tr>`).join('');
-      const table = `<div class="unique-table-scroll"><table class="unique-ability-table custom-ability-table cols-${columns.length}"><thead><tr>${header}</tr></thead><tbody>${body}</tbody></table></div>`;
+      const table = section.contentLines
+        ? `<div class="unique-ability-notes">${section.contentLines.map((line) => `<p>${escapeHtml(line)}</p>`).join('')}</div>`
+        : `<div class="unique-table-scroll"><table class="unique-ability-table custom-ability-table cols-${columns.length}"><thead><tr>${header}</tr></thead><tbody>${body}</tbody></table></div>`;
       if (section.accordion || unit.id === 15012) {
         tables.push(`<details class="unique-ability-accordion"><summary>${escapeHtml(section.title || '固有能力')}</summary>${table}</details>`);
       } else {

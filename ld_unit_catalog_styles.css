@@ -68,3 +68,5 @@ html,body{touch-action:pan-x pan-y}
 
 /* Keep short ability tables content-sized and left aligned. */
 .custom-ability-table{width:max-content;min-width:0;max-width:none;table-layout:auto;margin-left:0;margin-right:auto}.custom-ability-table.cols-5 th:nth-child(1),.custom-ability-table.cols-5 th:nth-child(2),.custom-ability-table.cols-5 th:nth-child(3),.custom-ability-table.cols-5 th:nth-child(4),.custom-ability-table.cols-5 th:nth-child(5){width:auto}.custom-ability-table.cols-2 th:last-child{width:auto}
+
+.unique-ability-notes{padding:4px 10px 10px;max-width:720px}.unique-ability-notes p{margin:5px 0;font-size:11px;line-height:1.5}
