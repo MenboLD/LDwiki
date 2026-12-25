@@ -1,6 +1,7 @@
 import { escapeHtml } from './ld_catalog_core.js';
 
-const STORAGE_KEY = 'ldCatalog.userSettings.v1';
+const STORAGE_KEY = 'ldCatalog.userSettings.v2';
+const LEGACY_STORAGE_KEY = 'ldCatalog.userSettings.v1';
 const PAIRS = [
   [3004, 13004], [3007, 13007], [4001, 14001], [4002, 14002], [4006, 14006],
   [5001, 15001], [5002, 15002], [5003, 15003], [5104, 15004], [5005, 15005],
@@ -11,10 +12,10 @@ const PAIRS = [
   [5026, 15026], [5027, 15027], [5028, 15028],
 ];
 const MYTHIC_LEVELS = [6, 12, 15];
-const IMMORTAL_LEVELS = [16, 19, 22, 23, 24, 25];
+const IMMORTAL_LEVELS = [6, 12, 15, 16, 19, 22, 23, 24, 25];
 const ALTAR_LEVELS = [9, 10, 11];
 
-export function createUserSettings({ store, unitIndex, renderUnitImage, view, grid, modeButtons, multiButton, selectionHint, modeHint, selectedBulkButton, allBulkButton, reselectButton, undoButton, status, dialog, dialogTitle, dialogNote, choiceList, dialogClose }) {
+export function createUserSettings({ store, unitIndex, renderUnitImage, view, grid, modeButtons, multiButton, selectedBulkButton, allBulkButton, reselectButton, undoButton, status, dialog, dialogTitle, dialogNote, choiceList, dialogClose }) {
   const profile = { levels: {}, altar: {} };
   let mode = 'unit';
   let multiSelect = false;
@@ -28,10 +29,15 @@ export function createUserSettings({ store, unitIndex, renderUnitImage, view, gr
     profile.altar[mythicId] = null;
   }
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY) || '{}');
     for (const [mythicId, immortalId] of PAIRS) {
-      const level = saved.levels?.[mythicId];
-      if ([...MYTHIC_LEVELS, ...(immortalId ? IMMORTAL_LEVELS : [])].includes(level)) profile.levels[mythicId] = level;
+      const stored = saved.levels?.[mythicId];
+      let state = stored;
+      if (typeof stored === 'number') state = stored >= 16 ? { tier: 'immortal', level: stored } : { tier: 'mythic', level: stored };
+      if (state === null) profile.levels[mythicId] = null;
+      else if (state && (state.tier === 'mythic' ? MYTHIC_LEVELS : state.tier === 'immortal' && immortalId ? IMMORTAL_LEVELS : []).includes(state.level)) {
+        profile.levels[mythicId] = { tier: state.tier, level: state.level };
+      }
       const altar = saved.altar?.[mythicId];
       if (ALTAR_LEVELS.includes(altar)) profile.altar[mythicId] = altar;
     }
@@ -51,13 +57,12 @@ export function createUserSettings({ store, unitIndex, renderUnitImage, view, gr
   const currentImageId = (mythicId) => {
     const level = profile.levels[mythicId];
     const pair = PAIRS.find(([id]) => id === mythicId);
-    return level >= 16 && pair?.[1] ? pair[1] : mythicId;
+    return level?.tier === 'immortal' && pair?.[1] ? pair[1] : mythicId;
   };
   const levelLabel = (mythicId) => {
     const level = profile.levels[mythicId];
     if (level === null) return '未所有';
-    const pair = PAIRS.find(([id]) => id === mythicId);
-    return level >= 16 && pair?.[1] ? `不滅 Lv.${level}` : `神話 Lv.${level}`;
+    return `${level.tier === 'immortal' ? '不滅' : '神話'} Lv.${level.level}`;
   };
   const altarLabel = (mythicId) => profile.altar[mythicId] === null ? '祭壇 未所有' : `祭壇 Lv.${profile.altar[mythicId]}`;
 
@@ -66,12 +71,7 @@ export function createUserSettings({ store, unitIndex, renderUnitImage, view, gr
     view.dataset.editMode = mode;
     modeButtons.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.editMode === mode)));
     multiButton.setAttribute('aria-pressed', String(multiSelect));
-    multiButton.textContent = multiSelect ? '複数選択中' : '複数を選択';
-    selectionHint.hidden = !multiSelect;
-    selectionHint.textContent = `画像をタップして選択／解除（選択中 ${selectedIds.size}件）`;
-    modeHint.textContent = multiSelect
-      ? 'アイコンのタップは選択切替になり、レベルは変わりません。'
-      : `アイコンをタップすると${mode === 'altar' ? '祭壇レベル' : 'ユニットレベル'}が1段階進みます。`;
+    multiButton.textContent = multiSelect ? `複数選択中（${selectedIds.size}件）` : '複数を選択';
     selectedBulkButton.disabled = selectedIds.size === 0;
     reselectButton.disabled = lastSelection.length === 0;
     undoButton.disabled = undoStack.length === 0;
@@ -86,6 +86,9 @@ export function createUserSettings({ store, unitIndex, renderUnitImage, view, gr
       const tile = document.createElement('article');
       tile.className = 'user-unit-tile';
       tile.classList.toggle('is-selected', selectedIds.has(mythicId));
+      const state = profile.levels[mythicId];
+      if (state) tile.classList.add(state.tier === 'immortal' ? (state.level >= 16 ? 'is-immortal-rainbow' : 'is-immortal') : 'is-mythic');
+      else tile.classList.add('is-unowned');
       const imageButton = document.createElement('button');
       imageButton.type = 'button';
       imageButton.className = 'user-unit-icon-button';
@@ -97,10 +100,12 @@ export function createUserSettings({ store, unitIndex, renderUnitImage, view, gr
       imageButton.innerHTML = `${renderUnitImage(shownId, shownUnit?.name || unit?.name || String(shownId), 'user-unit-icon')}${selectedIds.has(mythicId) ? '<span class="user-unit-check" aria-hidden="true">✓</span>' : ''}`;
       const level = document.createElement('span');
       level.className = 'user-unit-level';
-      level.textContent = levelLabel(mythicId);
+      if (state) level.innerHTML = `<span>${state.tier === 'immortal' ? '不滅' : '神話'} Lv.</span><strong>${state.level}</strong>`;
+      else level.textContent = levelLabel(mythicId);
       const altar = document.createElement('span');
       altar.className = 'user-altar-level';
-      altar.textContent = altarLabel(mythicId);
+      if (profile.altar[mythicId] === null) altar.textContent = '祭壇 未所有';
+      else altar.innerHTML = `祭壇 Lv.<strong>${profile.altar[mythicId]}</strong>`;
       tile.append(imageButton, level, altar);
       if (!immortalId) tile.dataset.noImmortal = 'true';
       return tile;
@@ -116,8 +121,9 @@ export function createUserSettings({ store, unitIndex, renderUnitImage, view, gr
       if (current === ALTAR_LEVELS.at(-1)) profile.altar[mythicId] = null;
     } else {
       const pair = PAIRS.find(([id]) => id === mythicId);
-      const cycle = [null, ...MYTHIC_LEVELS, ...(pair?.[1] ? IMMORTAL_LEVELS : [])];
-      const index = cycle.indexOf(profile.levels[mythicId]);
+      const cycle = [null, ...MYTHIC_LEVELS.map((level) => ({ tier: 'mythic', level })), ...(pair?.[1] ? IMMORTAL_LEVELS.map((level) => ({ tier: 'immortal', level })) : [])];
+      const stateKey = (value) => value === null ? 'none' : `${value.tier}:${value.level}`;
+      const index = cycle.findIndex((value) => stateKey(value) === stateKey(profile.levels[mythicId]));
       profile.levels[mythicId] = cycle[(index + 1) % cycle.length];
     }
     persist();
@@ -131,7 +137,7 @@ export function createUserSettings({ store, unitIndex, renderUnitImage, view, gr
   const applyBulk = (value) => {
     const targetIds = pendingTarget === 'all' ? PAIRS.map(([id]) => id) : [...selectedIds];
     if (!targetIds.length) return closeDialog();
-    const immortalTarget = mode === 'unit' && value !== null && IMMORTAL_LEVELS.includes(value);
+    const immortalTarget = mode === 'unit' && value?.tier === 'immortal';
     const applicable = targetIds.filter((id) => !immortalTarget || PAIRS.find(([mythicId]) => mythicId === id)?.[1]);
     if (!applicable.length) {
       announce('不滅ユニットに対応していないため、変更できる対象がありません。');
@@ -159,7 +165,7 @@ export function createUserSettings({ store, unitIndex, renderUnitImage, view, gr
     const possibleImmortal = mode === 'unit' && targetIds.some((id) => PAIRS.find(([mythicId]) => mythicId === id)?.[1]);
     const options = mode === 'altar'
       ? [{ label: '未所有', value: null }, ...ALTAR_LEVELS.map((level) => ({ label: `Lv.${level}`, value: level }))]
-      : [{ label: '未所有', value: null }, ...MYTHIC_LEVELS.map((level) => ({ label: `神話 Lv.${level}`, value: level })), ...(possibleImmortal ? IMMORTAL_LEVELS.map((level) => ({ label: `不滅 Lv.${level}`, value: level })) : [])];
+      : [{ label: '未所有', value: null }, ...MYTHIC_LEVELS.map((level) => ({ label: `神話 Lv.${level}`, value: { tier: 'mythic', level } })), ...(possibleImmortal ? IMMORTAL_LEVELS.map((level) => ({ label: `不滅 Lv.${level}`, value: { tier: 'immortal', level } })) : [])];
     dialogTitle.textContent = `${target === 'all' ? '全ユニット' : `選択した${targetIds.length}体`}の${mode === 'altar' ? '祭壇レベル' : 'ユニットレベル'}`;
     dialogNote.hidden = mode !== 'unit' || !targetIds.some((id) => !PAIRS.find(([mythicId]) => mythicId === id)?.[1]);
     dialogNote.textContent = 'ワットは不滅ユニットがないため、不滅レベルの一括変更では変更されません。';
@@ -168,7 +174,7 @@ export function createUserSettings({ store, unitIndex, renderUnitImage, view, gr
       button.type = 'button';
       button.className = 'level-choice-button';
       button.textContent = label;
-      button.dataset.value = value === null ? 'none' : String(value);
+      button.dataset.value = JSON.stringify(value);
       return button;
     }));
     if (typeof dialog.showModal === 'function') dialog.showModal();
@@ -224,7 +230,7 @@ export function createUserSettings({ store, unitIndex, renderUnitImage, view, gr
   choiceList.addEventListener('click', (event) => {
     const button = event.target.closest('[data-value]');
     if (!button) return;
-    applyBulk(button.dataset.value === 'none' ? null : Number(button.dataset.value));
+    applyBulk(JSON.parse(button.dataset.value));
   });
   dialogClose.addEventListener('click', closeDialog);
   dialog.addEventListener('click', (event) => { if (event.target === dialog) closeDialog(); });
