@@ -91,7 +91,7 @@ export function createDetailView({ store, data, unitIndex, counterpartIndex, ren
         const value = row[column.key];
         let text = value === null || value === undefined || value === '' ? '－' : `${escapeHtml(value)}${column.suffix || ''}`;
         if (column.format === 'percent') text = Number(value) === 0 && column.zeroDash ? '－' : `${Number(value).toFixed(2)}%`;
-        const multiline = row['宝物名称'] === '完璧なおもちゃ' && column.key === '効果';
+        const multiline = (row['宝物名称'] === '完璧なおもちゃ' && column.key === '効果') || (typeof value === 'string' && value.includes('\n'));
         return `<td${multiline ? ' class="treasure-effect-multiline"' : ''}>${text}</td>`;
       }).join('')}</tr>`).join('');
       const table = section.contentLines
