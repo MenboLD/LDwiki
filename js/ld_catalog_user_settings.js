@@ -59,13 +59,6 @@ export function createUserSettings({ store, unitIndex, renderUnitImage, view, gr
     const pair = PAIRS.find(([id]) => id === mythicId);
     return level?.tier === 'immortal' && pair?.[1] ? pair[1] : mythicId;
   };
-  const levelLabel = (mythicId) => {
-    const level = profile.levels[mythicId];
-    if (level === null) return '未所有';
-    return `${level.tier === 'immortal' ? '不滅' : '神話'} Lv.${level.level}`;
-  };
-  const altarLabel = (mythicId) => profile.altar[mythicId] === null ? '祭壇 未所有' : `祭壇 Lv.${profile.altar[mythicId]}`;
-
   const announce = (text) => { status.textContent = text; };
   const render = () => {
     view.dataset.editMode = mode;
@@ -100,13 +93,15 @@ export function createUserSettings({ store, unitIndex, renderUnitImage, view, gr
       imageButton.innerHTML = `${renderUnitImage(shownId, shownUnit?.name || unit?.name || String(shownId), 'user-unit-icon')}${selectedIds.has(mythicId) ? '<span class="user-unit-check" aria-hidden="true">✓</span>' : ''}`;
       const level = document.createElement('span');
       level.className = 'user-unit-level';
-      if (state) level.innerHTML = `<span>${state.tier === 'immortal' ? '不滅' : '神話'} Lv.</span><strong>${state.level}</strong>`;
-      else level.textContent = levelLabel(mythicId);
-      const altar = document.createElement('span');
-      altar.className = 'user-altar-level';
-      if (profile.altar[mythicId] === null) altar.textContent = '祭壇 未所有';
-      else altar.innerHTML = `祭壇 Lv.<strong>${profile.altar[mythicId]}</strong>`;
-      tile.append(imageButton, level, altar);
+      const altarLevel = profile.altar[mythicId];
+      const altarText = altarLevel === null
+        ? '<span class="user-altar-none">ナシ</span>'
+        : `<strong class="user-altar-number">${altarLevel}</strong>`;
+      const unitText = state === null
+        ? '<span class="user-unit-none">未所持</span>'
+        : `<span class="user-level-tier">${state.tier === 'immortal' ? '不滅' : '神話'}</span> <strong class="user-level-number">${state.level}</strong>`;
+      level.innerHTML = `${unitText} <span class="user-treasure-label">財宝</span> ${altarText}`;
+      tile.append(imageButton, level);
       if (!immortalId) tile.dataset.noImmortal = 'true';
       return tile;
     }));
@@ -164,8 +159,8 @@ export function createUserSettings({ store, unitIndex, renderUnitImage, view, gr
     const targetIds = target === 'all' ? PAIRS.map(([id]) => id) : [...selectedIds];
     const possibleImmortal = mode === 'unit' && targetIds.some((id) => PAIRS.find(([mythicId]) => mythicId === id)?.[1]);
     const options = mode === 'altar'
-      ? [{ label: '未所有', value: null }, ...ALTAR_LEVELS.map((level) => ({ label: `Lv.${level}`, value: level }))]
-      : [{ label: '未所有', value: null }, ...MYTHIC_LEVELS.map((level) => ({ label: `神話 Lv.${level}`, value: { tier: 'mythic', level } })), ...(possibleImmortal ? IMMORTAL_LEVELS.map((level) => ({ label: `不滅 Lv.${level}`, value: { tier: 'immortal', level } })) : [])];
+      ? [{ label: 'ナシ', value: null }, ...ALTAR_LEVELS.map((level) => ({ label: `Lv.${level}`, value: level }))]
+      : [{ label: '未所持', value: null }, ...MYTHIC_LEVELS.map((level) => ({ label: `神話 Lv.${level}`, value: { tier: 'mythic', level } })), ...(possibleImmortal ? IMMORTAL_LEVELS.map((level) => ({ label: `不滅 Lv.${level}`, value: { tier: 'immortal', level } })) : [])];
     dialogTitle.textContent = `${target === 'all' ? '全ユニット' : `選択した${targetIds.length}体`}の${mode === 'altar' ? '祭壇レベル' : 'ユニットレベル'}`;
     dialogNote.hidden = mode !== 'unit' || !targetIds.some((id) => !PAIRS.find(([mythicId]) => mythicId === id)?.[1]);
     dialogNote.textContent = 'ワットは不滅ユニットがないため、不滅レベルの一括変更では変更されません。';
