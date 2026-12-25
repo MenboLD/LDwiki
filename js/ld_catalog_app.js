@@ -4,6 +4,7 @@ import { createUnitPicker } from './ld_catalog_unit_picker.js';
 import { createDetailView } from './ld_catalog_detail.js';
 import { createUnitTable } from './ld_catalog_table.js';
 import { createCounterpartIndex } from './ld_catalog_relationships.js';
+import { createUserSettings } from './ld_catalog_user_settings.js';
 
 const data = window.LD_UNIT_CATALOG;
 if (!data?.units?.length) throw new Error('ユニット図鑑データを読み込めませんでした。');
@@ -25,6 +26,7 @@ const elements = {
   tabNav: document.getElementById('tab-nav'),
   detailContent: document.getElementById('unit-content'),
   allView: document.getElementById('all-view'),
+  userSettingsView: document.getElementById('user-settings-view'),
   viewport: document.getElementById('content-viewport'),
   menuTrigger: document.getElementById('menu-open'),
   drawer: document.getElementById('app-drawer'),
@@ -48,6 +50,21 @@ const elements = {
   unitConfirmationMessage: document.getElementById('unit-confirmation-message'),
   unitConfirmationAccept: document.getElementById('unit-confirmation-accept'),
   unitConfirmationCancel: document.getElementById('unit-confirmation-cancel'),
+  userUnitGrid: document.getElementById('user-unit-grid'),
+  editModeButtons: [...document.querySelectorAll('[data-edit-mode]')],
+  multiSelectToggle: document.getElementById('multi-select-toggle'),
+  selectionHint: document.getElementById('selection-hint'),
+  settingsModeHint: document.getElementById('settings-mode-hint'),
+  selectedBulkChange: document.getElementById('selected-bulk-change'),
+  allBulkChange: document.getElementById('all-bulk-change'),
+  reselectUnits: document.getElementById('reselect-units'),
+  undoUserSetting: document.getElementById('undo-user-setting'),
+  userSettingsStatus: document.getElementById('user-settings-status'),
+  levelChoice: document.getElementById('user-level-choice'),
+  levelChoiceTitle: document.getElementById('user-level-choice-title'),
+  levelChoiceNote: document.getElementById('user-level-choice-note'),
+  levelChoiceList: document.getElementById('user-level-choice-list'),
+  levelChoiceClose: document.getElementById('user-level-choice-close'),
 };
 
 createDrawer({
@@ -101,15 +118,39 @@ createUnitTable({
   store,
 });
 
+createUserSettings({
+  store,
+  unitIndex,
+  renderUnitImage,
+  view: elements.userSettingsView,
+  grid: elements.userUnitGrid,
+  modeButtons: elements.editModeButtons,
+  multiButton: elements.multiSelectToggle,
+  selectionHint: elements.selectionHint,
+  modeHint: elements.settingsModeHint,
+  selectedBulkButton: elements.selectedBulkChange,
+  allBulkButton: elements.allBulkChange,
+  reselectButton: elements.reselectUnits,
+  undoButton: elements.undoUserSetting,
+  status: elements.userSettingsStatus,
+  dialog: elements.levelChoice,
+  dialogTitle: elements.levelChoiceTitle,
+  dialogNote: elements.levelChoiceNote,
+  choiceList: elements.levelChoiceList,
+  dialogClose: elements.levelChoiceClose,
+});
+
 function renderView(view) {
   const isTableView = view === 'all';
+  const isSettingsView = view === 'settings';
   elements.shell.dataset.view = view;
-  elements.selectorBar.hidden = isTableView;
-  elements.heading.hidden = isTableView;
-  elements.tabNav.hidden = isTableView;
-  elements.detailContent.hidden = isTableView;
+  elements.selectorBar.hidden = isTableView || isSettingsView;
+  elements.heading.hidden = isTableView || isSettingsView;
+  elements.tabNav.hidden = isTableView || isSettingsView;
+  elements.detailContent.hidden = isTableView || isSettingsView;
   elements.allView.hidden = !isTableView;
-  elements.viewport.dataset.tab = isTableView ? 'all' : store.get('detailTab');
+  elements.userSettingsView.hidden = !isSettingsView;
+  elements.viewport.dataset.tab = isTableView ? 'all' : (isSettingsView ? 'userSettings' : store.get('detailTab'));
 }
 
 store.subscribe('view', renderView);
