@@ -96,6 +96,8 @@ export function createDetailView({ store, data, unitIndex, counterpartIndex, ren
       }).join('')}</tr>`).join('');
       const table = section.contentLines
         ? `<div class="unique-ability-notes">${section.contentLines.map((line) => `<p>${escapeHtml(line)}</p>`).join('')}</div>`
+        : section.image
+          ? `<div class="unique-ability-image-wrap"><img class="unique-ability-image" src="${escapeHtml(section.image)}" alt="${escapeHtml(section.imageAlt || section.title || '固有能力の参考画像')}" loading="lazy"></div>`
         : `<div class="unique-table-scroll"><table class="unique-ability-table custom-ability-table cols-${columns.length}"><thead><tr>${header}</tr></thead><tbody>${body}</tbody></table></div>`;
       if (section.accordion || unit.id === 15012) {
         tables.push(`<details class="unique-ability-accordion"><summary>${escapeHtml(section.title || '固有能力')}</summary>${table}</details>`);
