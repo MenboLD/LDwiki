@@ -75,7 +75,8 @@ export function createRelicPages({ store, data, listView, listBody, settingsView
       button.title = `${relic.name}\n${levelDescription(relic, state)}\n${effectString(relic, state.level)}`;
       button.innerHTML = `<img class="relic-settings-icon" src="relic-icons/${escape(relic.icon)}" alt="" loading="lazy">${selectedIds.has(id) ? '<span class="relic-selection-check" aria-hidden="true">✓</span>' : ''}`;
       const label = document.createElement('span'); label.className = 'relic-level-progress';
-      label.innerHTML = state.level === 11 ? '<strong>Lv.11 Max</strong>' : `<strong>Lv.${state.level}</strong> <span>${state.progress}/${needed(state.level)}</span>`;
+      if (state.level === 11) { tile.classList.add('is-max'); label.innerHTML = '<strong>Lv.11 Max</strong>'; }
+      else label.innerHTML = `<strong>Lv.${state.level}</strong> <span>${state.progress}/${needed(state.level)}</span>`;
       tile.append(button, label); return tile;
     }));
   };
@@ -112,12 +113,16 @@ export function createRelicPages({ store, data, listView, listBody, settingsView
       effectText.innerHTML = `<strong>レベル ${draftLevel}/11の効果</strong><br>${escape(effectString(relic, draftLevel))}`;
     } else {
       const relic = findRelic(pendingIds[0]);
-      let projectedLevel = states.get(pendingIds[0]).level;
-      let projectedProgress = Math.max(0, Number(draftProgress) || 0);
-      while (projectedLevel < 11 && projectedProgress >= needed(projectedLevel)) { projectedProgress -= needed(projectedLevel); projectedLevel += 1; }
-      effectText.innerHTML = `<strong>レベル ${projectedLevel}/11の効果</strong><br>${escape(effectString(relic, projectedLevel))}`;
+      const currentLevel = states.get(pendingIds[0]).level;
+      const levelMax = currentLevel < 11 ? needed(currentLevel) : 0;
+      const inputMax = Math.min(...pendingIds.map((id) => states.get(id).level < 11 ? needed(states.get(id).level) - 1 : 0));
+      const entered = Number(draftProgress) || 0;
+      const invalid = entered > inputMax;
+      effectText.innerHTML = `<strong>レベル：${currentLevel}　進行状況：${escape(draftProgress || '0')}／${levelMax}</strong><br><span>※入力可能な値の範囲：0～<b class="relic-range-max">${inputMax}</b>まで</span>${invalid ? '<br><strong class="relic-input-error">次のレベルに到達する進行値は入力できません！</strong>' : ''}`;
+      confirmButton.disabled = invalid;
     }
-    effectText.classList.remove('is-flashing'); void effectText.offsetWidth; effectText.classList.add('is-flashing');
+    effectText.classList.remove('is-flashing');
+    if (changed) { void effectText.offsetWidth; effectText.classList.add('is-flashing'); }
   }
   function buildModal() {
     actionList.replaceChildren(); actionList.className = `relic-edit-actions ${mode === 'level' ? 'level-choice-grid' : 'progress-keypad'}`;
@@ -137,13 +142,21 @@ export function createRelicPages({ store, data, listView, listBody, settingsView
   function openEditor(ids, bulk, target = 'selected') {
     pendingIds = ids; pendingBulk = bulk; pendingTarget = target;
     const relic = findRelic(ids[0]); const state = states.get(ids[0]);
-    draftLevel = state.level; draftProgress = String(state.progress);
+    draftLevel = state.level;
+    if (bulk && mode === 'progress') {
+      const max = Math.min(...ids.map((id) => states.get(id).level < 11 ? needed(states.get(id).level) - 1 : 0));
+      draftProgress = String(Math.min(max, ...ids.map((id) => states.get(id).progress)));
+    } else draftProgress = String(state.progress);
     dialogTitle.textContent = bulk ? `遺物${mode === 'level' ? 'レベル' : '進行状況'}を一括編集（${ids.length}件）` : relic.name;
     updateEffectPreview(false); buildModal();
     if (typeof dialog.showModal === 'function') dialog.showModal(); else dialog.setAttribute('open', '');
   }
   function closeDialog() { if (dialog.open && typeof dialog.close === 'function') dialog.close(); else dialog.removeAttribute('open'); }
   function confirmEdit() {
+    if (mode === 'progress') {
+      const max = Math.min(...pendingIds.map((id) => states.get(id).level < 11 ? needed(states.get(id).level) - 1 : 0));
+      if ((Number(draftProgress) || 0) > max) return;
+    }
     commit(() => { for (const id of pendingIds) mode === 'level' ? setLevel(id, draftLevel) : setAbsoluteProgress(id, Number(draftProgress) || 0); });
     if (pendingBulk) {
       if (pendingTarget === 'selected') lastSelection = [...selectedIds]; else if (selectedIds.size) lastSelection = [...selectedIds];
