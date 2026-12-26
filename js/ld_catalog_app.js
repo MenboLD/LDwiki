@@ -32,6 +32,9 @@ const elements = {
   userSettingsView: document.getElementById('user-settings-view'),
   relicListView: document.getElementById('relic-list-view'),
   relicListBody: document.getElementById('relic-list-body'),
+  relicApplyLevels: document.getElementById('relic-apply-toggle'),
+  relicEffectHeading: document.getElementById('relic-effect-heading'),
+  unitListShortcut: document.getElementById('unit-list-shortcut'),
   relicSettingsView: document.getElementById('relic-settings-view'),
   relicSettingsGrid: document.getElementById('relic-settings-grid'),
   relicModeButtons: [...document.querySelectorAll('[data-relic-mode]')],
@@ -46,6 +49,7 @@ const elements = {
   relicEditEffect: document.getElementById('relic-edit-effect'),
   relicEditActions: document.getElementById('relic-edit-actions'),
   relicEditClose: document.getElementById('relic-edit-close'),
+  relicEditConfirm: document.getElementById('relic-edit-confirm'),
   viewport: document.getElementById('content-viewport'),
   menuTrigger: document.getElementById('menu-open'),
   drawer: document.getElementById('app-drawer'),
@@ -160,6 +164,8 @@ createRelicPages({
   data: relicData,
   listView: elements.relicListView,
   listBody: elements.relicListBody,
+  applyLevelsButton: elements.relicApplyLevels,
+  effectHeading: elements.relicEffectHeading,
   settingsView: elements.relicSettingsView,
   grid: elements.relicSettingsGrid,
   modeButtons: elements.relicModeButtons,
@@ -174,7 +180,10 @@ createRelicPages({
   effectText: elements.relicEditEffect,
   actionList: elements.relicEditActions,
   dialogClose: elements.relicEditClose,
+  confirmButton: elements.relicEditConfirm,
 });
+
+elements.unitListShortcut.addEventListener('click', () => store.set('view', 'all'));
 
 function renderView(view) {
   const isTableView = view === 'all';

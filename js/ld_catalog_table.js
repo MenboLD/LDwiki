@@ -175,7 +175,7 @@ export function createUnitTable({
       return `<th aria-sort="${direction}"><button type="button" data-sort="${key}">${label}${mark}</button></th>`;
     }).join('');
     tableBody.innerHTML = rows.map((unit) => `<tr data-unit-id="${Number(unit.id)}">${columns.map(({ key }) => renderCell(unit, key)).join('')}</tr>`).join('');
-    status.textContent = `${rows.length} / ${data.units.length} ユニット`;
+    status.textContent = `${rows.length} / ${data.units.length} ユニット　対象行をダブルタップすることで、対象ユニットのページへジャンプ`;
   }
 
   tableHead.addEventListener('click', (event) => {
