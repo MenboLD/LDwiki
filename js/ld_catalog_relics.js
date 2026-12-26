@@ -110,7 +110,7 @@ export function createRelicPages({ store, data, listView, listBody, settingsView
     effectText.classList.toggle('is-draft-changed', changed);
     if (mode === 'level') {
       const relic = findRelic(pendingIds[0]);
-      effectText.innerHTML = `<strong>レベル ${draftLevel}/11の効果</strong><br>${escape(effectString(relic, draftLevel))}`;
+      effectText.innerHTML = `<strong>レベル：${draftLevel}　進行状況：0／${needed(draftLevel)}</strong><br>${escape(effectString(relic, draftLevel))}`;
     } else {
       const relic = findRelic(pendingIds[0]);
       const currentLevel = states.get(pendingIds[0]).level;
