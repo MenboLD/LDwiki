@@ -5,9 +5,12 @@ import { createDetailView } from './ld_catalog_detail.js';
 import { createUnitTable } from './ld_catalog_table.js';
 import { createCounterpartIndex } from './ld_catalog_relationships.js';
 import { createUserSettings } from './ld_catalog_user_settings.js';
+import { createRelicPages } from './ld_catalog_relics.js';
 
 const data = window.LD_UNIT_CATALOG;
 if (!data?.units?.length) throw new Error('ユニット図鑑データを読み込めませんでした。');
+const relicData = window.LD_RELIC_DATA;
+if (!relicData?.relics?.length) throw new Error('遺物データを読み込めませんでした。');
 
 const unitIndex = createUnitIndex(data.units);
 const counterpartIndex = createCounterpartIndex(data.units);
@@ -27,6 +30,22 @@ const elements = {
   detailContent: document.getElementById('unit-content'),
   allView: document.getElementById('all-view'),
   userSettingsView: document.getElementById('user-settings-view'),
+  relicListView: document.getElementById('relic-list-view'),
+  relicListBody: document.getElementById('relic-list-body'),
+  relicSettingsView: document.getElementById('relic-settings-view'),
+  relicSettingsGrid: document.getElementById('relic-settings-grid'),
+  relicModeButtons: [...document.querySelectorAll('[data-relic-mode]')],
+  relicMultiSelect: document.getElementById('relic-multi-select'),
+  relicSelectedBulk: document.getElementById('relic-selected-bulk'),
+  relicAllBulk: document.getElementById('relic-all-bulk'),
+  relicReselect: document.getElementById('relic-reselect'),
+  relicUndo: document.getElementById('relic-undo'),
+  relicSettingsStatus: document.getElementById('relic-settings-status'),
+  relicEditDialog: document.getElementById('relic-edit-dialog'),
+  relicEditTitle: document.getElementById('relic-edit-title'),
+  relicEditEffect: document.getElementById('relic-edit-effect'),
+  relicEditActions: document.getElementById('relic-edit-actions'),
+  relicEditClose: document.getElementById('relic-edit-close'),
   viewport: document.getElementById('content-viewport'),
   menuTrigger: document.getElementById('menu-open'),
   drawer: document.getElementById('app-drawer'),
@@ -136,17 +155,43 @@ createUserSettings({
   dialogClose: elements.levelChoiceClose,
 });
 
+createRelicPages({
+  store,
+  data: relicData,
+  listView: elements.relicListView,
+  listBody: elements.relicListBody,
+  settingsView: elements.relicSettingsView,
+  grid: elements.relicSettingsGrid,
+  modeButtons: elements.relicModeButtons,
+  multiButton: elements.relicMultiSelect,
+  selectedBulkButton: elements.relicSelectedBulk,
+  allBulkButton: elements.relicAllBulk,
+  reselectButton: elements.relicReselect,
+  undoButton: elements.relicUndo,
+  status: elements.relicSettingsStatus,
+  dialog: elements.relicEditDialog,
+  dialogTitle: elements.relicEditTitle,
+  effectText: elements.relicEditEffect,
+  actionList: elements.relicEditActions,
+  dialogClose: elements.relicEditClose,
+});
+
 function renderView(view) {
   const isTableView = view === 'all';
   const isSettingsView = view === 'settings';
+  const isRelicListView = view === 'relicList';
+  const isRelicSettingsView = view === 'relicSettings';
+  const isOtherView = isTableView || isSettingsView || isRelicListView || isRelicSettingsView;
   elements.shell.dataset.view = view;
-  elements.selectorBar.hidden = isTableView || isSettingsView;
-  elements.heading.hidden = isTableView || isSettingsView;
-  elements.tabNav.hidden = isTableView || isSettingsView;
-  elements.detailContent.hidden = isTableView || isSettingsView;
+  elements.selectorBar.hidden = isOtherView;
+  elements.heading.hidden = isOtherView;
+  elements.tabNav.hidden = isOtherView;
+  elements.detailContent.hidden = isOtherView;
   elements.allView.hidden = !isTableView;
   elements.userSettingsView.hidden = !isSettingsView;
-  elements.viewport.dataset.tab = isTableView ? 'all' : (isSettingsView ? 'userSettings' : store.get('detailTab'));
+  elements.relicListView.hidden = !isRelicListView;
+  elements.relicSettingsView.hidden = !isRelicSettingsView;
+  elements.viewport.dataset.tab = isTableView ? 'all' : (isSettingsView ? 'userSettings' : isRelicListView ? 'relicList' : isRelicSettingsView ? 'relicSettings' : store.get('detailTab'));
 }
 
 store.subscribe('view', renderView);
