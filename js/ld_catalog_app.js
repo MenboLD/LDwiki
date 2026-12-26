@@ -6,6 +6,7 @@ import { createUnitTable } from './ld_catalog_table.js';
 import { createCounterpartIndex } from './ld_catalog_relationships.js';
 import { createUserSettings } from './ld_catalog_user_settings.js';
 import { createRelicPages } from './ld_catalog_relics.js';
+import { createRelicSimulator } from './ld_catalog_relic_simulator.js';
 
 const data = window.LD_UNIT_CATALOG;
 if (!data?.units?.length) throw new Error('ユニット図鑑データを読み込めませんでした。');
@@ -36,6 +37,23 @@ const elements = {
   relicEffectHeading: document.getElementById('relic-effect-heading'),
   unitListShortcut: document.getElementById('unit-list-shortcut'),
   relicSettingsView: document.getElementById('relic-settings-view'),
+  relicSimulationOpen: document.getElementById('relic-simulation-open'),
+  relicSimulatorView: document.getElementById('relic-simulator-view'),
+  relicSimBack: document.getElementById('relic-sim-back'),
+  relicSimTargets: document.getElementById('relic-sim-target-grid'),
+  relicSimCount: document.getElementById('relic-sim-count'),
+  relicSimRun: document.getElementById('relic-sim-run'),
+  relicSimValidation: document.getElementById('relic-sim-validation'),
+  relicSimProgress: document.getElementById('relic-sim-progress'),
+  relicSimResults: document.getElementById('relic-sim-results'),
+  relicSimSummary: document.getElementById('relic-sim-summary'),
+  relicSimPercentiles: document.getElementById('relic-sim-percentiles'),
+  relicTargetDialog: document.getElementById('relic-target-dialog'),
+  relicTargetTitle: document.getElementById('relic-target-title'),
+  relicTargetPreview: document.getElementById('relic-target-preview'),
+  relicTargetChoices: document.getElementById('relic-target-choices'),
+  relicTargetConfirm: document.getElementById('relic-target-confirm'),
+  relicTargetClose: document.getElementById('relic-target-close'),
   relicSettingsGrid: document.getElementById('relic-settings-grid'),
   relicModeButtons: [...document.querySelectorAll('[data-relic-mode]')],
   relicMultiSelect: document.getElementById('relic-multi-select'),
@@ -183,6 +201,28 @@ createRelicPages({
   confirmButton: elements.relicEditConfirm,
 });
 
+createRelicSimulator({
+  data: relicData,
+  openButton: elements.relicSimulationOpen,
+  settingsView: elements.relicSettingsView,
+  simulatorView: elements.relicSimulatorView,
+  backButton: elements.relicSimBack,
+  targetGrid: elements.relicSimTargets,
+  countInput: elements.relicSimCount,
+  runButton: elements.relicSimRun,
+  validation: elements.relicSimValidation,
+  progress: elements.relicSimProgress,
+  results: elements.relicSimResults,
+  summary: elements.relicSimSummary,
+  percentiles: elements.relicSimPercentiles,
+  targetDialog: elements.relicTargetDialog,
+  targetTitle: elements.relicTargetTitle,
+  targetPreview: elements.relicTargetPreview,
+  targetChoices: elements.relicTargetChoices,
+  targetConfirm: elements.relicTargetConfirm,
+  targetClose: elements.relicTargetClose,
+});
+
 elements.unitListShortcut.addEventListener('click', () => store.set('view', 'all'));
 
 function renderView(view) {
@@ -200,6 +240,9 @@ function renderView(view) {
   elements.userSettingsView.hidden = !isSettingsView;
   elements.relicListView.hidden = !isRelicListView;
   elements.relicSettingsView.hidden = !isRelicSettingsView;
+  elements.relicSimulatorView.hidden = true;
+  elements.viewport.dataset.simulating = 'false';
+  if (isRelicSettingsView) elements.relicSettingsView.hidden = false;
   elements.viewport.dataset.tab = isTableView ? 'all' : (isSettingsView ? 'userSettings' : isRelicListView ? 'relicList' : isRelicSettingsView ? 'relicSettings' : store.get('detailTab'));
 }
 
