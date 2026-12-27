@@ -7,11 +7,13 @@ import { createCounterpartIndex } from './ld_catalog_relationships.js';
 import { createUserSettings } from './ld_catalog_user_settings.js';
 import { createRelicPages } from './ld_catalog_relics.js';
 import { createRelicSimulator } from './ld_catalog_relic_simulator.js';
+import { initializeAccessCounter } from './ld_catalog_access_counter.js';
 
 const data = window.LD_UNIT_CATALOG;
 if (!data?.units?.length) throw new Error('ユニット図鑑データを読み込めませんでした。');
 const relicData = window.LD_RELIC_DATA;
 if (!relicData?.relics?.length) throw new Error('遺物データを読み込めませんでした。');
+initializeAccessCounter(window.LD_ACCESS_CONFIG || {});
 
 const unitIndex = createUnitIndex(data.units);
 const counterpartIndex = createCounterpartIndex(data.units);
