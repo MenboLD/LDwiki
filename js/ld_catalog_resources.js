@@ -221,7 +221,6 @@ export function createResourcePage({ store, data, view, compareView, dayButton, 
     const renderedRows = summaryRows.map((ids) => {
       const row = document.createElement('div');
       row.className = 'resource-total-row';
-      row.style.setProperty('--resource-count', String(ids.length));
 
       const items = ids.map((id) => {
         const resource = resourceMap.get(id);
@@ -241,6 +240,8 @@ export function createResourcePage({ store, data, view, compareView, dayButton, 
         return item;
       }).filter(Boolean);
 
+      // 0個の項目を除外した後、実際に表示する件数で列幅を均等配分する。
+      row.style.setProperty('--resource-count', String(items.length));
       row.replaceChildren(...items);
       return items.length ? row : null;
     }).filter(Boolean);

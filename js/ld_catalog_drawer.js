@@ -7,6 +7,11 @@ export function createDrawer({ store, trigger, drawer, backdrop, closeButton, vi
   };
 
   const close = () => {
+    // aria-hidden を設定する前に、ドロワー内のフォーカスを外へ戻す。
+    if (drawer.contains(document.activeElement)) {
+      trigger.focus();
+    }
+
     drawer.classList.remove('is-open');
     drawer.setAttribute('aria-hidden', 'true');
     backdrop.hidden = true;
