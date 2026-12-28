@@ -180,12 +180,13 @@ export function createResourcePage({ store, data, view, compareView, dayButton, 
     const columns=visibleColumns();
     tableHead.replaceChildren();
     const firstHead=document.createElement('th'); firstHead.className='resource-match-sticky'; firstHead.scope='col'; firstHead.textContent='回数'; tableHead.append(firstHead);
-    for (const resource of columns) {
-      const th=document.createElement('th');
-      th.innerHTML=`${iconHtml(resource,'resource-header-icon')}<span>${escapeHtml(resource.name)}</span>`;
-      tableHead.append(th);
-    }
-    const rows=[];
+for (const resource of columns) {
+  const th = document.createElement('th');
+  th.innerHTML = iconHtml(resource, 'resource-header-icon');
+  th.setAttribute('aria-label', resource.name);
+  th.title = resource.name;
+  tableHead.append(th);
+}    const rows=[];
     for (let match=1;match<=30;match+=1) {
       const {totals}=effectiveTotals(match);
       const row=document.createElement('tr'); row.dataset.match=String(match); row.classList.toggle('is-selected',match===state.selectedMatch);
