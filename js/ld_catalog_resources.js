@@ -180,13 +180,14 @@ export function createResourcePage({ store, data, view, compareView, dayButton, 
     const columns=visibleColumns();
     tableHead.replaceChildren();
     const firstHead=document.createElement('th'); firstHead.className='resource-match-sticky'; firstHead.scope='col'; firstHead.textContent='回数'; tableHead.append(firstHead);
-for (const resource of columns) {
-  const th = document.createElement('th');
-  th.innerHTML = iconHtml(resource, 'resource-header-icon');
-  th.setAttribute('aria-label', resource.name);
-  th.title = resource.name;
-  tableHead.append(th);
-}    const rows=[];
+    for (const resource of columns) {
+      const th=document.createElement('th');
+      th.innerHTML = iconHtml(resource, 'resource-header-icon');
+      th.setAttribute('aria-label', resource.name);
+      th.title = resource.name;
+      tableHead.append(th);
+    }
+    const rows=[];
     for (let match=1;match<=30;match+=1) {
       const {totals}=effectiveTotals(match);
       const row=document.createElement('tr'); row.dataset.match=String(match); row.classList.toggle('is-selected',match===state.selectedMatch);
@@ -205,17 +206,47 @@ for (const resource of columns) {
 
   function renderSummary() {
     const {totals,consumed}=effectiveTotals();
-    const allIds=new Set([...Object.keys(totals),...Object.keys(consumed)]);
-    const ordered=data.resources.filter((resource)=>allIds.has(resource.id));
-    const extras=[...allIds].filter((id)=>!resourceMap.has(id)).map((id)=>({id,name:`アイテム ${id}`,icon:''}));
-    summaryList.replaceChildren(...[...ordered,...extras].filter((resource)=>Number(totals[resource.id]||0)>0||Number(consumed[resource.id]||0)>0).map((resource)=>{
-      const item=document.createElement('span'); item.className='resource-total-item';
-      const amount=consumed[resource.id]||totals[resource.id]||0;
-      if(resource.icon) item.innerHTML=`${iconHtml(resource,'resource-summary-icon')}<span class="resource-total-name">${escapeHtml(resource.name)}</span><strong class="${consumed[resource.id]?'is-consumed':''}">${formatAmount(amount,resource.id)}</strong>`;
-      else item.innerHTML=`<span>${escapeHtml(resource.name)}</span><strong>${formatAmount(amount,resource.id)}</strong>`;
-      if(consumed[resource.id]) item.classList.add('is-consumed');
-      return item;
-    }));
+
+    // 表示順は指定された6グループで固定する。
+    // マスターデータ上の実IDは、突破石=140、ルーンストーン=141。
+    const summaryRows = [
+      ['10','11'],
+      ['101','102'],
+      ['104','116','140'],
+      ['201','107','141'],
+      ['8000_0','8000_1','8000_2','8000_3'],
+      ['103','192','193','194','196','198'],
+    ];
+
+    const renderedRows = summaryRows.map((ids) => {
+      const row = document.createElement('div');
+      row.className = 'resource-total-row';
+      row.style.setProperty('--resource-count', String(ids.length));
+
+      const items = ids.map((id) => {
+        const resource = resourceMap.get(id);
+        if (!resource) return null;
+
+        const totalAmount = Number(totals[id] || 0);
+        const consumedAmount = Number(consumed[id] || 0);
+        if (totalAmount <= 0 && consumedAmount <= 0) return null;
+
+        const amount = consumedAmount || totalAmount;
+        const item = document.createElement('span');
+        item.className = 'resource-total-item';
+        item.title = resource.name;
+        item.setAttribute('aria-label', `${resource.name}: ${formatAmount(amount,id)}`);
+        item.innerHTML = `${iconHtml(resource,'resource-summary-icon')}<strong class="${consumedAmount?'is-consumed':''}">${formatAmount(amount,id)}</strong>`;
+        if (consumedAmount) item.classList.add('is-consumed');
+        return item;
+      }).filter(Boolean);
+
+      row.replaceChildren(...items);
+      return items.length ? row : null;
+    }).filter(Boolean);
+
+    summaryList.replaceChildren(...renderedRows);
+
     const mode=modeMap.get(state.modeId);
     summaryNote.textContent=`${mode.name}・${state.days}日・1日${state.selectedMatch}マッチの期待合計${state.applyBoxOpen||state.applyInvitations?'（適用中の使用効果を反映）':''}`;
   }
