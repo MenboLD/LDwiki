@@ -194,10 +194,11 @@ html,body{touch-action:pan-x pan-y}
 .resource-case-card{display:flex;flex-direction:column;gap:3px;padding:7px;border:1px solid #d5dfe9;background:#f8fafc}
 .resource-case-card strong{color:#17365d;font-size:10px}
 .resource-case-card span{color:#63738a;font-size:9px}
-.resource-compare-scroll{overflow:auto}
+/* The comparison table must participate in the main content scroll; a nested overflow container breaks the header position. */
+.resource-compare-scroll{overflow:visible}
 .resource-compare-table{width:max-content;min-width:100%;border-collapse:collapse;font-size:9px;font-variant-numeric:tabular-nums}
 .resource-compare-table th,.resource-compare-table td{padding:5px 6px;border-bottom:1px solid #e3e8ee;text-align:right;white-space:nowrap}
-.resource-compare-table thead th{background:#eef1f5;color:#465770}
+.resource-compare-table thead th{position:static;top:auto;z-index:auto;background:#eef1f5;color:#465770}
 .resource-compare-table tbody th{display:flex;align-items:center;gap:4px;text-align:left;font-weight:650}
 @media(max-width:700px){.resource-toggle-row{grid-template-columns:repeat(2,minmax(0,1fr))}.resource-days-button{grid-column:1/-1}.resource-mode-buttons{gap:3px}.resource-controls{padding-left:5px;padding-right:5px}.resource-state-toggle,.resource-days-button{font-size:8px}.resource-table th,.resource-table td{padding-left:5px;padding-right:5px}}
 @media(min-width:760px){.resource-info-view,.resource-compare-view{max-width:1120px;margin:0 auto}.resource-toggle-row{grid-template-columns:1.35fr repeat(4,minmax(130px,1fr))}.resource-mode-buttons{max-width:620px}.resource-total-list{gap:6px}.resource-case-actions button{font-size:10px}}
