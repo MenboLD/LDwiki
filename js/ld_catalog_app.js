@@ -7,12 +7,15 @@ import { createCounterpartIndex } from './ld_catalog_relationships.js';
 import { createUserSettings } from './ld_catalog_user_settings.js';
 import { createRelicPages } from './ld_catalog_relics.js';
 import { createRelicSimulator } from './ld_catalog_relic_simulator.js';
+import { createResourcePage } from './ld_catalog_resources.js';
 import { initializeAccessCounter } from './ld_catalog_access_counter.js';
 
 const data = window.LD_UNIT_CATALOG;
 if (!data?.units?.length) throw new Error('ユニット図鑑データを読み込めませんでした。');
 const relicData = window.LD_RELIC_DATA;
 if (!relicData?.relics?.length) throw new Error('遺物データを読み込めませんでした。');
+const resourceData = window.LD_RESOURCE_DATA;
+if (!resourceData?.resources?.length || !resourceData?.modes?.length) throw new Error('リソース情報を読み込めませんでした。');
 initializeAccessCounter(window.LD_ACCESS_CONFIG || {});
 
 const unitIndex = createUnitIndex(data.units);
@@ -35,6 +38,38 @@ const elements = {
   userSettingsView: document.getElementById('user-settings-view'),
   relicListView: document.getElementById('relic-list-view'),
   relicListBody: document.getElementById('relic-list-body'),
+  resourceView: document.getElementById('resource-info-view'),
+  resourceCompareView: document.getElementById('resource-compare-view'),
+  resourceDaysOpen: document.getElementById('resource-days-open'),
+  resourceTripleToggle: document.getElementById('resource-triple-toggle'),
+  resourceBoxToggle: document.getElementById('resource-box-toggle'),
+  resourceRouletteToggle: document.getElementById('resource-roulette-toggle'),
+  resourceHunterToggle: document.getElementById('resource-hunter-toggle'),
+  resourceModeButtons: [...document.querySelectorAll('[data-mode-id]')],
+  resourceTableHead: document.getElementById('resource-table-head'),
+  resourceTableBody: document.getElementById('resource-table-body'),
+  resourceTableStatus: document.getElementById('resource-table-status'),
+  resourceColumnsOpen: document.getElementById('resource-columns-open'),
+  resourceColumnsDialog: document.getElementById('resource-columns-dialog'),
+  resourceColumnsClose: document.getElementById('resource-columns-close'),
+  resourceColumnsList: document.getElementById('resource-columns-list'),
+  resourceDaysDialog: document.getElementById('resource-days-dialog'),
+  resourceDaysClose: document.getElementById('resource-days-close'),
+  resourceDaysDisplay: document.getElementById('resource-days-display'),
+  resourceDaysKeypad: document.getElementById('resource-days-keypad'),
+  resourceDaysConfirm: document.getElementById('resource-days-confirm'),
+  resourceSummaryList: document.getElementById('resource-total-list'),
+  resourceSummaryNote: document.getElementById('resource-summary-note'),
+  resourceBoxOpenApply: document.getElementById('resource-open-box-apply'),
+  resourceInvitationApply: document.getElementById('resource-invitation-apply'),
+  resourceCaseAApply: document.getElementById('resource-case-a-apply'),
+  resourceCaseAAdd: document.getElementById('resource-case-a-add'),
+  resourceCaseBApply: document.getElementById('resource-case-b-apply'),
+  resourceCaseBAdd: document.getElementById('resource-case-b-add'),
+  resourceCompareOpen: document.getElementById('resource-compare-open'),
+  resourceCompareBack: document.getElementById('resource-compare-back'),
+  resourceCompareStatus: document.getElementById('resource-case-status'),
+  resourceCompareBody: document.getElementById('resource-compare-body'),
   relicApplyLevels: document.getElementById('relic-apply-toggle'),
   relicEffectHeading: document.getElementById('relic-effect-heading'),
   unitListShortcut: document.getElementById('unit-list-shortcut'),
@@ -235,6 +270,44 @@ createRelicSimulator({
   targetClose: elements.relicTargetClose,
 });
 
+createResourcePage({
+  store,
+  data: resourceData,
+  view: elements.resourceView,
+  compareView: elements.resourceCompareView,
+  dayButton: elements.resourceDaysOpen,
+  tripleButton: elements.resourceTripleToggle,
+  boxButton: elements.resourceBoxToggle,
+  rouletteButton: elements.resourceRouletteToggle,
+  hunterButton: elements.resourceHunterToggle,
+  modeButtons: elements.resourceModeButtons,
+  tableHead: elements.resourceTableHead,
+  tableBody: elements.resourceTableBody,
+  tableStatus: elements.resourceTableStatus,
+  columnsOpen: elements.resourceColumnsOpen,
+  columnsDialog: elements.resourceColumnsDialog,
+  columnsClose: elements.resourceColumnsClose,
+  columnsList: elements.resourceColumnsList,
+  daysDialog: elements.resourceDaysDialog,
+  daysOpen: elements.resourceDaysOpen,
+  daysClose: elements.resourceDaysClose,
+  daysDisplay: elements.resourceDaysDisplay,
+  daysKeypad: elements.resourceDaysKeypad,
+  daysConfirm: elements.resourceDaysConfirm,
+  summaryList: elements.resourceSummaryList,
+  summaryNote: elements.resourceSummaryNote,
+  boxOpenButton: elements.resourceBoxOpenApply,
+  invitationUseButton: elements.resourceInvitationApply,
+  caseAApply: elements.resourceCaseAApply,
+  caseAAdd: elements.resourceCaseAAdd,
+  caseBApply: elements.resourceCaseBApply,
+  caseBAdd: elements.resourceCaseBAdd,
+  compareButton: elements.resourceCompareOpen,
+  compareBack: elements.resourceCompareBack,
+  compareStatus: elements.resourceCompareStatus,
+  compareBody: elements.resourceCompareBody,
+});
+
 elements.unitListShortcut.addEventListener('click', () => store.set('view', 'all'));
 
 function renderView(view) {
@@ -242,7 +315,9 @@ function renderView(view) {
   const isSettingsView = view === 'settings';
   const isRelicListView = view === 'relicList';
   const isRelicSettingsView = view === 'relicSettings';
-  const isOtherView = isTableView || isSettingsView || isRelicListView || isRelicSettingsView;
+  const isResourceView = view === 'resourceInfo';
+  const isResourceCompareView = view === 'resourceCompare';
+  const isOtherView = isTableView || isSettingsView || isRelicListView || isRelicSettingsView || isResourceView || isResourceCompareView;
   elements.shell.dataset.view = view;
   elements.selectorBar.hidden = isOtherView;
   elements.heading.hidden = isOtherView;
@@ -252,10 +327,12 @@ function renderView(view) {
   elements.userSettingsView.hidden = !isSettingsView;
   elements.relicListView.hidden = !isRelicListView;
   elements.relicSettingsView.hidden = !isRelicSettingsView;
+  elements.resourceView.hidden = !isResourceView;
+  elements.resourceCompareView.hidden = !isResourceCompareView;
   elements.relicSimulatorView.hidden = true;
   elements.viewport.dataset.simulating = 'false';
   if (isRelicSettingsView) elements.relicSettingsView.hidden = false;
-  elements.viewport.dataset.tab = isTableView ? 'all' : (isSettingsView ? 'userSettings' : isRelicListView ? 'relicList' : isRelicSettingsView ? 'relicSettings' : store.get('detailTab'));
+  elements.viewport.dataset.tab = isTableView ? 'all' : (isSettingsView ? 'userSettings' : isRelicListView ? 'relicList' : isRelicSettingsView ? 'relicSettings' : isResourceView ? 'resourceInfo' : isResourceCompareView ? 'resourceCompare' : store.get('detailTab'));
 }
 
 store.subscribe('view', renderView);
