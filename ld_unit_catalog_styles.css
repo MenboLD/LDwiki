@@ -102,7 +102,8 @@ html,body{touch-action:pan-x pan-y}
 .cost-level-selectors{display:grid;grid-template-columns:minmax(0,1fr) 22px minmax(0,1fr);align-items:center;gap:4px;margin:8px 2px}
 .cost-level-column{min-width:0}.cost-level-column h2{margin:0 0 4px;text-align:center;color:#43556e;font-size:10px}
 .cost-level-arrow{text-align:center;color:#6e7e92;font-size:18px;font-weight:800}
-.cost-level-drum{position:relative;height:145px;overflow-y:auto;overscroll-behavior:contain;scroll-snap-type:y mandatory;scrollbar-width:none;border:1px solid #cad5e2;background:#f8fafc;-webkit-overflow-scrolling:touch}
+.cost-level-drum{position:relative;height:145px;overflow-y:auto;overscroll-behavior:contain;scroll-snap-type:y mandatory;scrollbar-width:none;touch-action:none;user-select:none;cursor:grab;border:1px solid #cad5e2;background:#f8fafc;-webkit-overflow-scrolling:touch}
+.cost-level-drum.is-dragging{cursor:grabbing}
 .cost-level-drum::-webkit-scrollbar{display:none}
 .cost-level-drum::before,.cost-level-drum::after{content:"";display:block;height:58px}
 .cost-level-option{display:grid;place-items:center;width:100%;height:29px;padding:0;border:0;border-bottom:1px solid #e5eaf0;background:#fff;color:#5e6f85;font:inherit;font-size:11px;font-variant-numeric:tabular-nums;scroll-snap-align:center;scroll-snap-stop:always}
@@ -112,6 +113,7 @@ html,body{touch-action:pan-x pan-y}
 .cost-result-pair{display:grid;grid-template-columns:1fr 1fr;gap:5px}.cost-result-pair section,.cost-accumulated section{min-width:0;padding:5px;border:1px solid #e0e6ed;background:#fff}
 .cost-result-pair h3,.cost-accumulated h3{margin:0 0 4px;color:#607187;font-size:9px}
 .cost-resource-list{display:flex;flex-wrap:wrap;gap:5px;min-height:25px}
+.cost-range-row{cursor:pointer}.cost-range-row:focus-visible{outline:2px solid #315d91;outline-offset:-2px}.cost-range-row.is-range-start .cost-range-label{color:#315d91;font-weight:900}.cost-range-row .is-range-muted{opacity:.32}.cost-range-row.is-range-total .cost-range-label{color:#b42332;font-weight:900}.cost-range-value.is-range-total .cost-table-resource strong{color:#c02737;font-weight:900}
 .content-viewport[data-tab="costInfo"]{overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .cost-resource-item{display:inline-flex;align-items:center;gap:3px;min-width:0;padding:2px 4px;border:1px solid #e0e6ed;background:#fff;white-space:nowrap}
 .cost-empty{color:#8994a3;font-size:11px}
