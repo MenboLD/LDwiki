@@ -8,13 +8,14 @@ const RANKS = window.LD_UNIT_UPGRADE_COST_DATA.ranks;
 const EMPTY_TOTALS = () => ({ expected: {}, median: {} });
 
 function readState() {
-  const initial = { mode: 'list', rankId: 'mythical', currentLevel: 6, targetLevel: 12, totals: EMPTY_TOTALS(), deterministicMedian: {}, stochasticSteps: [], history: [] };
+  const initial = { mode: 'list', rankId: 'mythical', currentLevel: 6, targetLevel: 12, breakthroughStatistic: 'expected', totals: EMPTY_TOTALS(), deterministicMedian: {}, stochasticSteps: [], history: [] };
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
     if (!saved || typeof saved !== 'object') return initial;
     const state = { ...initial, ...saved };
-    if (!RANKS.some((rank) => rank.id === state.rankId)) state.rankId = initial.rankId;
+    if (!RANKS.some((rank) => rank.id === state.rankId) && state.rankId !== 'mythicalHyper') state.rankId = initial.rankId;
     if (!['list', 'calc'].includes(state.mode)) state.mode = 'list';
+    if (!['expected', 'median'].includes(state.breakthroughStatistic)) state.breakthroughStatistic = 'expected';
     if (!state.totals || typeof state.totals !== 'object') state.totals = EMPTY_TOTALS();
     state.totals.expected ||= {};
     state.totals.median ||= {};
@@ -81,10 +82,37 @@ export function createCostPage({ store, view, modeButtons, rankButtons, listPane
   let state = readState();
   const persist = () => localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   const rank = () => RANKS.find((item) => item.id === state.rankId) || RANKS[4];
+  const isCombinedRank = () => state.rankId === 'mythicalHyper';
+  const combinedOptions = () => [
+    ...Array.from({ length: 15 }, (_, index) => ({ key: `mythical:${index + 1}`, rankId: 'mythical', level: index + 1, label: `神話 Lv.${index + 1}` })),
+    ...Array.from({ length: 25 }, (_, index) => ({ key: `hyper:${index + 1}`, rankId: 'hyper', level: index + 1, label: `不滅 Lv.${index + 1}` })),
+  ];
+  const optionKey = (item) => typeof item === 'object' ? item.key : String(item);
+  const optionLevel = (item) => typeof item === 'object' ? item.level : Number(item);
+  const optionLabel = (item) => typeof item === 'object' ? item.label : `Lv.${item}`;
   const validCurrentLevels = () => rank().id === 'breakthrough' ? Array.from({ length: 10 }, (_, index) => index + 15) : Array.from({ length: 14 }, (_, index) => index + 1);
   const validTargetLevels = () => rank().id === 'breakthrough' ? Array.from({ length: 11 }, (_, index) => index + 15) : Array.from({ length: 15 }, (_, index) => index + 1);
 
+  function migrateCombinedRank() {
+    if (state.mode !== 'calc' || isCombinedRank()) return;
+    if (!['mythical', 'hyper', 'breakthrough'].includes(state.rankId)) return;
+    const rankId = state.rankId === 'breakthrough' ? 'hyper' : state.rankId;
+    const current = Number(state.currentLevel) || (rankId === 'hyper' ? 15 : 6);
+    const target = Number(state.targetLevel) || current + 1;
+    state.rankId = 'mythicalHyper';
+    state.currentLevel = `${rankId}:${current}`;
+    state.targetLevel = `${rankId}:${target}`;
+  }
+
   function ensureLevels() {
+    migrateCombinedRank();
+    if (isCombinedRank()) {
+      const options = combinedOptions();
+      const keys = new Set(options.map((item) => item.key));
+      if (!keys.has(String(state.currentLevel))) state.currentLevel = 'mythical:6';
+      if (!keys.has(String(state.targetLevel))) state.targetLevel = 'mythical:12';
+      return;
+    }
     const currents = validCurrentLevels();
     if (!currents.includes(Number(state.currentLevel))) state.currentLevel = rank().id === 'breakthrough' ? 15 : 6;
     const targets = validTargetLevels();
@@ -94,12 +122,13 @@ export function createCostPage({ store, view, modeButtons, rankButtons, listPane
   function updateLevelPicker(container, values, selected, onSelect) {
     const ROW = 29;
     const stateWheel = container._costWheel || {
-      positionPx: 0, frame: 0, wheelTimer: 0, drag: null, selected: Number(selected),
+      positionPx: 0, frame: 0, wheelTimer: 0, drag: null, selected: String(selected),
       items: [], values: [], onSelect: null,
     };
     stateWheel.values = values;
     stateWheel.onSelect = onSelect;
-    const selectedIndex = Math.max(0, values.indexOf(Number(selected)));
+    const selectedKey = String(selected);
+    const selectedIndex = Math.max(0, values.findIndex((item) => optionKey(item) === selectedKey));
 
     function clamp(value, min, max) { return Math.max(min, Math.min(max, value)); }
     function nearestIndex() { return clamp(Math.round(stateWheel.positionPx / ROW), 0, stateWheel.values.length - 1); }
@@ -117,13 +146,17 @@ export function createCostPage({ store, view, modeButtons, rankButtons, listPane
         label.style.opacity = String(opacity);
         item.classList.toggle('is-selected', index === nearest);
       });
-      const value = stateWheel.values[nearest];
+      const item = stateWheel.values[nearest];
+      const value = optionLevel(item);
       container.setAttribute('aria-valuenow', String(value));
-      container.setAttribute('aria-valuetext', `Lv.${value}`);
-      if (value !== stateWheel.selected) {
-        stateWheel.selected = value;
-        stateWheel.onSelect?.(value);
-      }
+      container.setAttribute('aria-valuetext', optionLabel(item));
+      stateWheel.preview = item;
+    }
+    function commitSelection() {
+      const item = stateWheel.values[nearestIndex()];
+      if (!item || optionKey(item) === stateWheel.selected) return;
+      stateWheel.selected = optionKey(item);
+      stateWheel.onSelect?.(item);
     }
     function setPosition(px) {
       stateWheel.positionPx = clamp(px, 0, Math.max(0, (stateWheel.values.length - 1) * ROW));
@@ -142,6 +175,7 @@ export function createCostPage({ store, view, modeButtons, rankButtons, listPane
       const from = stateWheel.positionPx;
       if (!smooth || matchMedia('(prefers-reduced-motion: reduce)').matches || Math.abs(target - from) < 0.5) {
         setPosition(target);
+        commitSelection();
         return;
       }
       const start = performance.now();
@@ -150,7 +184,7 @@ export function createCostPage({ store, view, modeButtons, rankButtons, listPane
         const progress = clamp((now - start) / duration, 0, 1);
         setPosition(from + (target - from) * (1 - (1 - progress) ** 3));
         if (progress < 1) stateWheel.frame = requestAnimationFrame(tick);
-        else { stateWheel.frame = 0; setPosition(target); }
+        else { stateWheel.frame = 0; setPosition(target); commitSelection(); }
       }
       stateWheel.frame = requestAnimationFrame(tick);
     }
@@ -256,7 +290,7 @@ export function createCostPage({ store, view, modeButtons, rankButtons, listPane
       item.className = 'cost-level-option';
       item.setAttribute('aria-hidden', 'true');
       const label = document.createElement('span');
-      label.textContent = `Lv.${level}`;
+      label.textContent = optionLabel(level);
       item.append(label);
       return item;
     });
@@ -265,26 +299,46 @@ export function createCostPage({ store, view, modeButtons, rankButtons, listPane
       ...stateWheel.items,
       Object.assign(document.createElement('div'), { className: 'cost-level-spacer' }),
     );
-    container.setAttribute('aria-valuemin', String(values[0]));
-    container.setAttribute('aria-valuemax', String(values.at(-1)));
+    container.setAttribute('aria-valuemin', String(optionLevel(values[0])));
+    container.setAttribute('aria-valuemax', String(optionLevel(values.at(-1))));
     container._costWheel = stateWheel;
-    stateWheel.selected = Number(selected);
+    stateWheel.selected = selectedKey;
     setPosition(selectedIndex * ROW);
   }
 
   function renderRanks() {
-    rankButtons.replaceChildren(...RANKS.map((item) => {
+    const combinedButton = { id: 'mythicalHyper', name: '神話～不滅（突破含む）' };
+    const rankChoices = state.mode === 'calc' ? [...RANKS.slice(0, 4), combinedButton] : RANKS;
+    const activeId = state.mode === 'list' && isCombinedRank() ? 'mythical' : state.rankId;
+    rankButtons.classList.toggle('is-calc-mode', state.mode === 'calc');
+    rankButtons.replaceChildren(...rankChoices.map((item) => {
       const button = document.createElement('button');
       button.type = 'button';
       button.dataset.rankId = item.id;
       button.setAttribute('role', 'radio');
-      button.setAttribute('aria-checked', String(item.id === state.rankId));
-      button.classList.toggle('is-selected', item.id === state.rankId);
+      button.setAttribute('aria-checked', String(item.id === activeId));
+      button.classList.toggle('is-selected', item.id === activeId);
       button.textContent = item.name;
       button.addEventListener('click', () => {
-        state.rankId = item.id;
-        state.currentLevel = item.id === 'breakthrough' ? 15 : Math.min(Number(state.currentLevel) || 6, 14);
-        state.targetLevel = item.id === 'breakthrough' ? 16 : Math.max(Number(state.currentLevel) + 1, Math.min(Number(state.targetLevel) || 12, 15));
+        if (item.id === 'mythicalHyper') {
+          const sourceRank = state.rankId;
+          if (sourceRank !== 'mythicalHyper') {
+            const tier = sourceRank === 'hyper' || sourceRank === 'breakthrough' ? 'hyper' : 'mythical';
+            const defaultCurrent = sourceRank === 'breakthrough' ? 15 : 6;
+            const defaultTarget = sourceRank === 'breakthrough' ? 16 : 12;
+            state.currentLevel = `${tier}:${Number(state.currentLevel) || defaultCurrent}`;
+            state.targetLevel = `${tier}:${Number(state.targetLevel) || defaultTarget}`;
+          }
+          state.rankId = 'mythicalHyper';
+        } else {
+          state.rankId = item.id;
+          state.currentLevel = Math.min(Number(state.currentLevel) || 6, item.id === 'breakthrough' ? 24 : 14);
+          state.targetLevel = Math.min(Number(state.targetLevel) || 12, item.id === 'breakthrough' ? 25 : 15);
+          if (item.id === 'breakthrough') {
+            state.currentLevel = Math.max(15, Number(state.currentLevel));
+            state.targetLevel = Math.max(16, Number(state.targetLevel));
+          }
+        }
         ensureLevels(); persist(); render();
       });
       return button;
@@ -295,16 +349,18 @@ export function createCostPage({ store, view, modeButtons, rankButtons, listPane
     return `<span class="cost-table-resource" title="${RESOURCE_NAMES[id] || id}"><img src="${iconPath(id)}" alt="" loading="lazy"><strong>${formatCost(amount, id)}</strong></span>`;
   }
 
-  function costRow(from, to, label, cells) {
-    return `<tr class="cost-range-row" data-level-from="${from}" data-level-to="${to}" tabindex="0"><th scope="row" class="cost-range-label">${label}</th>${cells}</tr>`;
+  function costRow(from, to, label, cells, interactive = true) {
+    const attributes = interactive ? `class="cost-range-row" data-level-from="${from}" data-level-to="${to}" tabindex="0"` : '';
+    const labelClass = interactive ? 'cost-range-label' : '';
+    return `<tr ${attributes}><th scope="row" class="${labelClass}">${label}</th>${cells}</tr>`;
   }
 
   function costValueCell(id, amount) {
     return `<td class="cost-range-value" data-resource-id="${id}" data-amount="${amount}">${iconCell(id, amount)}</td>`;
   }
 
-  function bindRangeTables() {
-    listContent.querySelectorAll('.cost-data-table').forEach((table) => {
+  function bindRangeTables(selector = '.cost-data-table') {
+    listContent.querySelectorAll(selector).forEach((table) => {
       const rows = [...table.querySelectorAll('tbody .cost-range-row')];
       rows.forEach((row) => {
         row._costOriginalLabel = row.querySelector('.cost-range-label')?.innerHTML || '';
@@ -413,14 +469,15 @@ export function createCostPage({ store, view, modeButtons, rankButtons, listPane
       bindRangeTables();
       return;
     }
-    const baseRows = activeRank.steps.map((step) => costRow(step.from, step.from + 1, `Lv.${step.from} → ${step.from + 1}`, `${costValueCell(activeRank.resourceId, step.rankCost)}${costValueCell(GOLD_ID, step.goldCost)}<td class="cost-range-static">${formatCost(step.chance * 100)}%</td><td class="cost-range-static">+${formatCost(step.bonus * 100)}%</td>`));
+    const baseRows = activeRank.steps.map((step) => costRow(step.from, step.from + 1, `Lv.${step.from} → ${step.from + 1}`, `${costValueCell(activeRank.resourceId, step.rankCost)}${costValueCell(GOLD_ID, step.goldCost)}<td>${formatCost(step.chance * 100)}%</td><td>+${formatCost(step.bonus * 100)}%</td>`, false));
     const estimateRows = activeRank.steps.map((step) => costRow(step.from, step.from + 1, `Lv.${step.from} → ${step.from + 1}`, `${costValueCell(activeRank.resourceId, step.expectedRank)}${costValueCell(GOLD_ID, step.expectedGold)}${costValueCell(activeRank.resourceId, step.medianRank)}${costValueCell(GOLD_ID, step.medianGold)}`));
-    listContent.innerHTML = tableHtml('突破のアップグレードコスト', ['レベル', 'ランクコスト', 'ゴールドコスト', '成功率', 'ボーナス'], baseRows, 'cost-breakthrough-base')
-      + tableHtml('突破コストの期待値・中央値', ['レベル', 'ランクコスト<br>（期待値）', 'ゴールドコスト<br>（期待値）', 'ランクコスト<br>（中央値）', 'ゴールドコスト<br>（中央値）'], estimateRows, 'cost-breakthrough-estimate');
-    bindRangeTables();
+    listContent.innerHTML = tableHtml('突破コストの期待値・中央値', ['レベル', 'ランクコスト<br>（期待値）', 'ゴールドコスト<br>（期待値）', 'ランクコスト<br>（中央値）', 'ゴールドコスト<br>（中央値）'], estimateRows, 'cost-breakthrough-estimate')
+      + tableHtml('突破のアップグレードコスト', ['レベル', 'ランクコスト', 'ゴールドコスト', '成功率', 'ボーナス'], baseRows, 'cost-breakthrough-base');
+    bindRangeTables('.cost-breakthrough-estimate');
   }
 
   function currentCalculation() {
+    if (isCombinedRank()) return combinedCalculation();
     const activeRank = rank();
     const from = Number(state.currentLevel);
     const to = Number(state.targetLevel);
@@ -432,7 +489,7 @@ export function createCostPage({ store, view, modeButtons, rankButtons, listPane
         goldCost += activeRank.gold[level - 2] || 0;
       }
       const values = { [activeRank.resourceId]: rankCost, [GOLD_ID]: goldCost };
-      return { expected: values, median: values, isBreakthrough: false, steps: [] };
+      return { expected: values, median: values, deterministicMedian: values, hasBreakthrough: false, steps: [] };
     }
     const steps = activeRank.steps.filter((step) => step.from >= from && step.from < to);
     return {
@@ -444,21 +501,84 @@ export function createCostPage({ store, view, modeButtons, rankButtons, listPane
         [activeRank.resourceId]: medianTotal(steps, 'rankCost'),
         [GOLD_ID]: medianTotal(steps, 'goldCost'),
       },
-      isBreakthrough: true,
+      deterministicMedian: {},
+      hasBreakthrough: true,
       steps,
     };
   }
 
+  function combinedCalculation() {
+    const options = combinedOptions();
+    const fromIndex = options.findIndex((item) => item.key === String(state.currentLevel));
+    const toIndex = options.findIndex((item) => item.key === String(state.targetLevel));
+    const fromOption = options[fromIndex];
+    const toOption = options[toIndex];
+    const expected = {};
+    const median = {};
+    const deterministicMedian = {};
+    const steps = [];
+    const add = (resourceId, expectedAmount, medianAmount = expectedAmount, deterministic = true) => {
+      expected[resourceId] = (expected[resourceId] || 0) + expectedAmount;
+      median[resourceId] = (median[resourceId] || 0) + medianAmount;
+      if (deterministic) deterministicMedian[resourceId] = (deterministicMedian[resourceId] || 0) + medianAmount;
+    };
+
+    if (!fromOption || !toOption || toIndex <= fromIndex) {
+      const startResource = fromOption?.rankId === 'hyper' ? '116' : '104';
+      return {
+        expected: { [startResource]: 0, [GOLD_ID]: 0 },
+        median: { [startResource]: 0, [GOLD_ID]: 0 },
+        deterministicMedian: { [startResource]: 0, [GOLD_ID]: 0 },
+        hasBreakthrough: false, steps: [], fromOption, toOption,
+      };
+    }
+
+    for (let index = fromIndex; index < toIndex; index += 1) {
+      const from = options[index];
+      const to = options[index + 1];
+      if (from.rankId === 'mythical' && to.rankId === 'mythical') {
+        const activeRank = RANKS.find((item) => item.id === 'mythical');
+        const costIndex = from.level - 1;
+        add(activeRank.resourceId, activeRank.costs[costIndex] || 0);
+        add(GOLD_ID, activeRank.gold[costIndex] || 0);
+      } else if (from.rankId === 'mythical' && to.rankId === 'hyper') {
+        add('102', 6000);
+      } else if (from.rankId === 'hyper' && to.rankId === 'hyper' && from.level < 15) {
+        const activeRank = RANKS.find((item) => item.id === 'hyper');
+        const costIndex = from.level - 1;
+        add(activeRank.resourceId, activeRank.costs[costIndex] || 0);
+        add(GOLD_ID, activeRank.gold[costIndex] || 0);
+      } else if (from.rankId === 'hyper' && to.rankId === 'hyper' && from.level >= 15) {
+        const step = RANKS.find((item) => item.id === 'breakthrough').steps.find((item) => item.from === from.level);
+        if (step) steps.push(step);
+      }
+    }
+
+    if (steps.length) {
+      const rankCostExpected = steps.reduce((sum, step) => sum + step.expectedRank, 0);
+      const goldExpected = steps.reduce((sum, step) => sum + step.expectedGold, 0);
+      const rankCostMedian = medianTotal(steps, 'rankCost');
+      const goldMedian = medianTotal(steps, 'goldCost');
+      add('140', rankCostExpected, rankCostMedian, false);
+      add(GOLD_ID, goldExpected, goldMedian, false);
+    }
+
+    return { expected, median, deterministicMedian, hasBreakthrough: steps.length > 0, steps, fromOption, toOption };
+  }
+
   function renderSelectedCost() {
     const result = currentCalculation();
-    const title = `Lv.${state.currentLevel} → ${state.targetLevel} のコスト`;
-    if (result.isBreakthrough) {
-      selectedCost.innerHTML = `<h2>${title}</h2><div class="cost-result-pair"><section><h3>期待値</h3><div class="cost-resource-list">${costItemsHtml(result.expected, true)}</div></section><section><h3>中央値</h3><div class="cost-resource-list">${costItemsHtml(result.median, true)}</div></section></div>`;
-      calcNote.textContent = '突破は失敗時の確率アップを含めて計算し、複数レベルでは成功回数分布から中央値を算出します。';
-    } else {
-      selectedCost.innerHTML = `<h2>${title}</h2><div class="cost-resource-list">${costItemsHtml(result.expected, true)}</div>`;
-      calcNote.textContent = '選択したレベル間の各段階コストを合算しています。';
-    }
+    const title = result.fromOption
+      ? `${result.fromOption.label} → ${result.toOption.label} のコスト`
+      : `Lv.${state.currentLevel} → Lv.${state.targetLevel} のコスト`;
+    const amountValues = state.breakthroughStatistic === 'median' ? result.median : result.expected;
+    const toggle = result.hasBreakthrough
+      ? `<div class="cost-stat-switch"><span>期待値</span><button type="button" class="cost-stat-toggle" data-breakthrough-stat-toggle aria-label="突破コストの表示を切り替える" role="switch" aria-checked="${state.breakthroughStatistic === 'median'}"><span></span></button><span>中央値</span></div>`
+      : '';
+    selectedCost.innerHTML = `<div class="cost-selected-heading"><h2>${title}</h2>${toggle}</div><div class="cost-resource-list">${costItemsHtml(amountValues, true)}</div>`;
+    calcNote.textContent = result.hasBreakthrough
+      ? '突破は失敗時の確率アップを含めて計算しています。期待値・中央値の表示を切り替えられます。'
+      : '選択したレベル間の各段階コストを合算しています。';
   }
 
   function renderAccumulated() {
@@ -473,6 +593,13 @@ export function createCostPage({ store, view, modeButtons, rankButtons, listPane
     undoButton.disabled = state.history.length === 0;
   }
 
+  selectedCost.addEventListener('click', (event) => {
+    if (!event.target.closest('[data-breakthrough-stat-toggle]')) return;
+    state.breakthroughStatistic = state.breakthroughStatistic === 'expected' ? 'median' : 'expected';
+    persist();
+    renderSelectedCost();
+  });
+
   function render() {
     ensureLevels();
     modeButtons.forEach((button) => {
@@ -484,14 +611,16 @@ export function createCostPage({ store, view, modeButtons, rankButtons, listPane
     renderRanks();
     renderList();
     if (state.mode === 'calc') {
-      updateLevelPicker(currentLevel, validCurrentLevels(), Number(state.currentLevel), (level) => {
-        state.currentLevel = level;
+      const currentOptions = isCombinedRank() ? combinedOptions() : validCurrentLevels();
+      const targetOptions = isCombinedRank() ? combinedOptions() : validTargetLevels();
+      updateLevelPicker(currentLevel, currentOptions, state.currentLevel, (item) => {
+        state.currentLevel = isCombinedRank() ? item.key : optionLevel(item);
         persist();
-        targetLevel.querySelectorAll('.cost-level-option').forEach((option) => option.setAttribute('aria-selected', String(Number(option.dataset.level) === Number(state.targetLevel))));
         renderSelectedCost(); renderAccumulated();
       });
-      updateLevelPicker(targetLevel, validTargetLevels(), Number(state.targetLevel), (level) => {
-        state.targetLevel = level; persist(); renderSelectedCost(); renderAccumulated();
+      updateLevelPicker(targetLevel, targetOptions, state.targetLevel, (item) => {
+        state.targetLevel = isCombinedRank() ? item.key : optionLevel(item);
+        persist(); renderSelectedCost(); renderAccumulated();
       });
       renderSelectedCost();
       renderAccumulated();
@@ -507,8 +636,10 @@ export function createCostPage({ store, view, modeButtons, rankButtons, listPane
     state.history.push(JSON.parse(JSON.stringify({ totals: state.totals, deterministicMedian: state.deterministicMedian, stochasticSteps: state.stochasticSteps })));
     if (state.history.length > 100) state.history.shift();
     for (const [id, value] of Object.entries(result.expected)) state.totals.expected[id] = (state.totals.expected[id] || 0) + value;
-    if (result.isBreakthrough) state.stochasticSteps.push(...result.steps);
-    else for (const [id, value] of Object.entries(result.median)) state.deterministicMedian[id] = (state.deterministicMedian[id] || 0) + value;
+    if (result.steps?.length) state.stochasticSteps.push(...result.steps);
+    for (const [id, value] of Object.entries(result.deterministicMedian || result.median)) {
+      state.deterministicMedian[id] = (state.deterministicMedian[id] || 0) + value;
+    }
     persist(); renderAccumulated();
   });
   resetButton.addEventListener('click', () => {
