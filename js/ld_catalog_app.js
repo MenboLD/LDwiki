@@ -8,6 +8,7 @@ import { createUserSettings } from './ld_catalog_user_settings.js';
 import { createRelicPages } from './ld_catalog_relics.js';
 import { createRelicSimulator } from './ld_catalog_relic_simulator.js';
 import { createResourcePage } from './ld_catalog_resources.js';
+import { createCostPage } from './ld_catalog_costs.js';
 import { initializeAccessCounter } from './ld_catalog_access_counter.js';
 
 const data = window.LD_UNIT_CATALOG;
@@ -40,6 +41,20 @@ const elements = {
   relicListBody: document.getElementById('relic-list-body'),
   resourceView: document.getElementById('resource-info-view'),
   resourceCompareView: document.getElementById('resource-compare-view'),
+  costView: document.getElementById('cost-info-view'),
+  costModeButtons: [...document.querySelectorAll('[data-cost-mode]')],
+  costRankButtons: document.getElementById('cost-rank-buttons'),
+  costListPanel: document.getElementById('cost-list-panel'),
+  costCalcPanel: document.getElementById('cost-calc-panel'),
+  costListContent: document.getElementById('cost-list-content'),
+  costCurrentLevel: document.getElementById('cost-current-level'),
+  costTargetLevel: document.getElementById('cost-target-level'),
+  costCalcNote: document.getElementById('cost-calc-note'),
+  costSelected: document.getElementById('cost-selected-cost'),
+  costAccumulated: document.getElementById('cost-accumulated'),
+  costAdd: document.getElementById('cost-add'),
+  costReset: document.getElementById('cost-reset'),
+  costUndo: document.getElementById('cost-undo'),
   menuPlaceholderView: document.getElementById('menu-placeholder-view'),
   menuPlaceholderTitle: document.getElementById('menu-placeholder-title'),
   resourceDaysOpen: document.getElementById('resource-days-open'),
@@ -310,6 +325,24 @@ createResourcePage({
   compareBody: elements.resourceCompareBody,
 });
 
+createCostPage({
+  store,
+  view: elements.costView,
+  modeButtons: elements.costModeButtons,
+  rankButtons: elements.costRankButtons,
+  listPanel: elements.costListPanel,
+  calcPanel: elements.costCalcPanel,
+  listContent: elements.costListContent,
+  currentLevel: elements.costCurrentLevel,
+  targetLevel: elements.costTargetLevel,
+  calcNote: elements.costCalcNote,
+  selectedCost: elements.costSelected,
+  accumulated: elements.costAccumulated,
+  addButton: elements.costAdd,
+  resetButton: elements.costReset,
+  undoButton: elements.costUndo,
+});
+
 elements.unitListShortcut.addEventListener('click', () => store.set('view', 'all'));
 
 function renderView(view) {
@@ -319,14 +352,14 @@ function renderView(view) {
   const isRelicSettingsView = view === 'relicSettings';
   const isResourceView = view === 'resourceInfo';
   const isResourceCompareView = view === 'resourceCompare';
+  const isCostView = view === 'costInfo';
   const placeholderTitles = {
     resourceShop: 'ショップリソース',
     resourceFree: '無償リソース',
     resourceGuildBattle: 'ギルド・対戦リソース',
-    costInfo: 'コスト情報',
   };
   const isMenuPlaceholderView = Object.prototype.hasOwnProperty.call(placeholderTitles, view);
-  const isOtherView = isTableView || isSettingsView || isRelicListView || isRelicSettingsView || isResourceView || isResourceCompareView || isMenuPlaceholderView;
+  const isOtherView = isTableView || isSettingsView || isRelicListView || isRelicSettingsView || isResourceView || isResourceCompareView || isCostView || isMenuPlaceholderView;
   elements.shell.dataset.view = view;
   elements.selectorBar.hidden = isOtherView;
   elements.heading.hidden = isOtherView;
@@ -338,12 +371,13 @@ function renderView(view) {
   elements.relicSettingsView.hidden = !isRelicSettingsView;
   elements.resourceView.hidden = !isResourceView;
   elements.resourceCompareView.hidden = !isResourceCompareView;
+  elements.costView.hidden = !isCostView;
   elements.menuPlaceholderView.hidden = !isMenuPlaceholderView;
   if (isMenuPlaceholderView) elements.menuPlaceholderTitle.textContent = placeholderTitles[view];
   elements.relicSimulatorView.hidden = true;
   elements.viewport.dataset.simulating = 'false';
   if (isRelicSettingsView) elements.relicSettingsView.hidden = false;
-  elements.viewport.dataset.tab = isTableView ? 'all' : (isSettingsView ? 'userSettings' : isRelicListView ? 'relicList' : isRelicSettingsView ? 'relicSettings' : isResourceView ? 'resourceInfo' : isResourceCompareView ? 'resourceCompare' : isMenuPlaceholderView ? 'menuPlaceholder' : store.get('detailTab'));
+  elements.viewport.dataset.tab = isTableView ? 'all' : (isSettingsView ? 'userSettings' : isRelicListView ? 'relicList' : isRelicSettingsView ? 'relicSettings' : isResourceView ? 'resourceInfo' : isResourceCompareView ? 'resourceCompare' : isCostView ? 'costInfo' : isMenuPlaceholderView ? 'menuPlaceholder' : store.get('detailTab'));
 }
 
 store.subscribe('view', renderView);

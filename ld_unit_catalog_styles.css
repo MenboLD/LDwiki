@@ -81,6 +81,41 @@ html,body{touch-action:pan-x pan-y}
 .resource-drawer-section button[data-view-button]{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .drawer-item-status{flex:0 0 auto;color:#8994a3;font-size:9px;font-weight:600}
 .menu-placeholder-view{padding:12px 10px;color:var(--ink)}.menu-placeholder-view h2{margin:0 0 8px;font-size:16px}.menu-placeholder-view p{margin:0;color:#718096;font-size:12px}
+.app-drawer{overflow-y:auto;overscroll-behavior:contain}
+.cost-info-view{padding:7px 7px 16px;background:#fff}
+.cost-view-switch{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.cost-view-switch button{min-height:37px;border:1px solid #cbd5e1;background:#f4f6f9;color:#344760;font:inherit;font-size:11px;font-weight:750}
+.cost-view-switch button[aria-pressed="true"]{border-color:#17365d;background:#315d91;color:#fff;box-shadow:inset 0 2px 4px #102b4a}
+.cost-rank-buttons{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin:6px 0}
+.cost-rank-buttons button{min-width:0;min-height:34px;padding:3px 1px;border:1px solid #cbd5e1;background:#f3f5f8;color:#40536d;font:inherit;font-size:clamp(7px,2.35vw,10px);font-weight:750;white-space:nowrap}
+.cost-rank-buttons button.is-selected{border-color:#245487;background:#315d91;color:#fff;box-shadow:inset 0 2px 4px #102b4a}
+.cost-data-section{margin-top:8px}.cost-data-section h2,.cost-selected-cost h2,.cost-accumulated h2{margin:0 0 5px;color:#203b5d;font-size:12px}
+.cost-data-scroll{max-height:min(55dvh,440px);overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;border:1px solid #e0e6ed}
+.cost-data-table{width:100%;border-collapse:collapse;font-size:10px;font-variant-numeric:tabular-nums}
+.cost-data-table th,.cost-data-table td{padding:5px 4px;border-bottom:1px solid #e2e7ed;text-align:center;white-space:nowrap}
+.cost-data-table thead th{position:sticky;top:0;z-index:1;background:#eef1f5;color:#465770;font-size:9px}
+.cost-data-table tbody th{background:#fafbfd;color:#344760;font-weight:700}
+.cost-table-resource{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:42px}
+.cost-table-resource img,.cost-resource-item img{width:21px;height:21px;object-fit:contain}
+.cost-table-resource strong,.cost-resource-item strong{color:#203b5d;font-size:10px;font-weight:800}
+.cost-breakthrough-base td:nth-child(4),.cost-breakthrough-base td:nth-child(5){font-variant-numeric:tabular-nums}
+.cost-level-selectors{display:grid;grid-template-columns:minmax(0,1fr) 22px minmax(0,1fr);align-items:center;gap:4px;margin:8px 2px}
+.cost-level-column{min-width:0}.cost-level-column h2{margin:0 0 4px;text-align:center;color:#43556e;font-size:10px}
+.cost-level-arrow{text-align:center;color:#6e7e92;font-size:18px;font-weight:800}
+.cost-level-drum{position:relative;height:145px;overflow-y:auto;overscroll-behavior:contain;scroll-snap-type:y mandatory;border:1px solid #cad5e2;background:#f8fafc;-webkit-overflow-scrolling:touch}
+.cost-level-option{display:block;width:100%;height:29px;padding:0;border:0;border-bottom:1px solid #e5eaf0;background:#fff;color:#5e6f85;font:inherit;font-size:11px;font-variant-numeric:tabular-nums;scroll-snap-align:center}
+.cost-level-option[aria-pressed="true"]{background:#e7f0fb;color:#173e6b;font-size:13px;font-weight:850;box-shadow:inset 0 0 0 1px #91accb}
+.cost-calc-note{margin:5px 1px;color:#6a7890;font-size:9px;line-height:1.4}
+.cost-selected-cost,.cost-accumulated{margin-top:7px;padding:7px;border:1px solid #d6e0eb;background:#f8fafc}
+.cost-result-pair{display:grid;grid-template-columns:1fr 1fr;gap:5px}.cost-result-pair section,.cost-accumulated section{min-width:0;padding:5px;border:1px solid #e0e6ed;background:#fff}
+.cost-result-pair h3,.cost-accumulated h3{margin:0 0 4px;color:#607187;font-size:9px}
+.cost-resource-list{display:flex;flex-wrap:wrap;gap:5px;min-height:25px}
+.cost-resource-item{display:inline-flex;align-items:center;gap:3px;min-width:0;padding:2px 4px;border:1px solid #e0e6ed;background:#fff;white-space:nowrap}
+.cost-empty{color:#8994a3;font-size:11px}
+.cost-calc-actions{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;margin-top:6px}
+.cost-calc-actions button{min-height:34px;border:1px solid #c5d0dd;background:#f2f5f8;color:#35506f;font:inherit;font-size:10px;font-weight:750}
+.cost-calc-actions button:disabled{opacity:.45}
+.cost-accumulated .cost-resource-list{min-height:25px}
 
 /* User-settings compactness and high-contrast multi-select state */
 .user-settings-toolbar{padding-top:6px;padding-bottom:5px}.selection-actions{display:flex;align-items:center;flex-wrap:nowrap;gap:4px;margin-top:4px}.selection-actions button{flex:1 1 0;min-width:0;padding:4px 5px;white-space:nowrap}.selection-actions .multi-select-toggle{flex:1.35 1 0}.selection-actions .multi-select-toggle[aria-pressed="true"]{border:3px solid #d71920!important;animation:multi-select-alert 1s ease-in-out infinite;box-shadow:inset 0 2px 4px #081d35,0 0 0 1px #fff}.selection-actions button:disabled{opacity:.42}.user-unit-grid{row-gap:2px;padding-top:5px;padding-bottom:7px}.user-unit-tile{gap:1px;padding:1px 1px 2px}.user-unit-tile.is-selected{border:3px solid #2e5b8c;background:transparent;box-shadow:none}.user-unit-tile.is-selected .user-unit-icon-button{border-color:transparent}.user-unit-tile.is-mythic .user-unit-icon-button{background:#fff0d4}.user-unit-tile.is-immortal .user-unit-icon-button{background:#f6e6f2}.user-unit-tile.is-immortal-rainbow .user-unit-icon-button{background:linear-gradient(135deg,#f9dfe7 0%,#fff0d8 20%,#f4f4d6 40%,#def1e8 60%,#e1e9fb 80%,#f0e2f7 100%)}.user-unit-tile.is-selected.is-mythic .user-unit-icon-button{background:#fff0d4}.user-unit-tile.is-selected.is-immortal .user-unit-icon-button{background:#f6e6f2}.user-unit-tile.is-selected.is-immortal-rainbow .user-unit-icon-button{background:linear-gradient(135deg,#f9dfe7 0%,#fff0d8 20%,#f4f4d6 40%,#def1e8 60%,#e1e9fb 80%,#f0e2f7 100%)}.user-unit-tile.is-unowned .user-unit-icon{filter:grayscale(1);opacity:.48}.user-unit-level strong,.user-altar-level strong{color:#193e69;font-weight:900}.user-altar-level strong{color:#75520c}.user-unit-check{z-index:1}
