@@ -9,7 +9,7 @@ export function createDrawer({ store, trigger, drawer, backdrop, closeButton, vi
   const close = () => {
     // aria-hidden を設定する前に、ドロワー内のフォーカスを外へ戻す。
     if (drawer.contains(document.activeElement)) {
-      trigger.focus();
+      trigger.focus({ preventScroll: true });
     }
 
     drawer.classList.remove('is-open');

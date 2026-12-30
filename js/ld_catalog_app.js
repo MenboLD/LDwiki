@@ -40,6 +40,8 @@ const elements = {
   relicListBody: document.getElementById('relic-list-body'),
   resourceView: document.getElementById('resource-info-view'),
   resourceCompareView: document.getElementById('resource-compare-view'),
+  menuPlaceholderView: document.getElementById('menu-placeholder-view'),
+  menuPlaceholderTitle: document.getElementById('menu-placeholder-title'),
   resourceDaysOpen: document.getElementById('resource-days-open'),
   resourceTripleToggle: document.getElementById('resource-triple-toggle'),
   resourceBoxToggle: document.getElementById('resource-box-toggle'),
@@ -317,7 +319,14 @@ function renderView(view) {
   const isRelicSettingsView = view === 'relicSettings';
   const isResourceView = view === 'resourceInfo';
   const isResourceCompareView = view === 'resourceCompare';
-  const isOtherView = isTableView || isSettingsView || isRelicListView || isRelicSettingsView || isResourceView || isResourceCompareView;
+  const placeholderTitles = {
+    resourceShop: 'ショップリソース',
+    resourceFree: '無償リソース',
+    resourceGuildBattle: 'ギルド・対戦リソース',
+    costInfo: 'コスト情報',
+  };
+  const isMenuPlaceholderView = Object.prototype.hasOwnProperty.call(placeholderTitles, view);
+  const isOtherView = isTableView || isSettingsView || isRelicListView || isRelicSettingsView || isResourceView || isResourceCompareView || isMenuPlaceholderView;
   elements.shell.dataset.view = view;
   elements.selectorBar.hidden = isOtherView;
   elements.heading.hidden = isOtherView;
@@ -329,10 +338,12 @@ function renderView(view) {
   elements.relicSettingsView.hidden = !isRelicSettingsView;
   elements.resourceView.hidden = !isResourceView;
   elements.resourceCompareView.hidden = !isResourceCompareView;
+  elements.menuPlaceholderView.hidden = !isMenuPlaceholderView;
+  if (isMenuPlaceholderView) elements.menuPlaceholderTitle.textContent = placeholderTitles[view];
   elements.relicSimulatorView.hidden = true;
   elements.viewport.dataset.simulating = 'false';
   if (isRelicSettingsView) elements.relicSettingsView.hidden = false;
-  elements.viewport.dataset.tab = isTableView ? 'all' : (isSettingsView ? 'userSettings' : isRelicListView ? 'relicList' : isRelicSettingsView ? 'relicSettings' : isResourceView ? 'resourceInfo' : isResourceCompareView ? 'resourceCompare' : store.get('detailTab'));
+  elements.viewport.dataset.tab = isTableView ? 'all' : (isSettingsView ? 'userSettings' : isRelicListView ? 'relicList' : isRelicSettingsView ? 'relicSettings' : isResourceView ? 'resourceInfo' : isResourceCompareView ? 'resourceCompare' : isMenuPlaceholderView ? 'menuPlaceholder' : store.get('detailTab'));
 }
 
 store.subscribe('view', renderView);
