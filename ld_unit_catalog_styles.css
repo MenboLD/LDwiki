@@ -90,7 +90,7 @@ html,body{touch-action:pan-x pan-y}
 .cost-rank-buttons button{min-width:0;min-height:34px;padding:3px 1px;border:1px solid #cbd5e1;background:#f3f5f8;color:#40536d;font:inherit;font-size:clamp(7px,2.35vw,10px);font-weight:750;white-space:nowrap}
 .cost-rank-buttons button.is-selected{border-color:#245487;background:#315d91;color:#fff;box-shadow:inset 0 2px 4px #102b4a}
 .cost-data-section{margin-top:8px}.cost-data-section h2,.cost-selected-cost h2,.cost-accumulated h2{margin:0 0 5px;color:#203b5d;font-size:12px}
-.cost-data-scroll{max-height:min(55dvh,440px);overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;border:1px solid #e0e6ed}
+.cost-data-scroll{overflow-x:auto;overflow-y:visible;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;border:1px solid #e0e6ed}
 .cost-data-table{width:100%;border-collapse:collapse;font-size:10px;font-variant-numeric:tabular-nums}
 .cost-data-table th,.cost-data-table td{padding:5px 4px;border-bottom:1px solid #e2e7ed;text-align:center;white-space:nowrap}
 .cost-data-table thead th{position:sticky;top:0;z-index:1;background:#eef1f5;color:#465770;font-size:9px}
@@ -102,14 +102,17 @@ html,body{touch-action:pan-x pan-y}
 .cost-level-selectors{display:grid;grid-template-columns:minmax(0,1fr) 22px minmax(0,1fr);align-items:center;gap:4px;margin:8px 2px}
 .cost-level-column{min-width:0}.cost-level-column h2{margin:0 0 4px;text-align:center;color:#43556e;font-size:10px}
 .cost-level-arrow{text-align:center;color:#6e7e92;font-size:18px;font-weight:800}
-.cost-level-drum{position:relative;height:145px;overflow-y:auto;overscroll-behavior:contain;scroll-snap-type:y mandatory;border:1px solid #cad5e2;background:#f8fafc;-webkit-overflow-scrolling:touch}
-.cost-level-option{display:block;width:100%;height:29px;padding:0;border:0;border-bottom:1px solid #e5eaf0;background:#fff;color:#5e6f85;font:inherit;font-size:11px;font-variant-numeric:tabular-nums;scroll-snap-align:center}
-.cost-level-option[aria-pressed="true"]{background:#e7f0fb;color:#173e6b;font-size:13px;font-weight:850;box-shadow:inset 0 0 0 1px #91accb}
+.cost-level-drum{position:relative;height:145px;overflow-y:auto;overscroll-behavior:contain;scroll-snap-type:y mandatory;scrollbar-width:none;border:1px solid #cad5e2;background:#f8fafc;-webkit-overflow-scrolling:touch}
+.cost-level-drum::-webkit-scrollbar{display:none}
+.cost-level-drum::before,.cost-level-drum::after{content:"";display:block;height:58px}
+.cost-level-option{display:grid;place-items:center;width:100%;height:29px;padding:0;border:0;border-bottom:1px solid #e5eaf0;background:#fff;color:#5e6f85;font:inherit;font-size:11px;font-variant-numeric:tabular-nums;scroll-snap-align:center;scroll-snap-stop:always}
+.cost-level-option[aria-selected="true"]{background:#e7f0fb;color:#173e6b;font-size:13px;font-weight:850;box-shadow:inset 0 0 0 1px #91accb}
 .cost-calc-note{margin:5px 1px;color:#6a7890;font-size:9px;line-height:1.4}
 .cost-selected-cost,.cost-accumulated{margin-top:7px;padding:7px;border:1px solid #d6e0eb;background:#f8fafc}
 .cost-result-pair{display:grid;grid-template-columns:1fr 1fr;gap:5px}.cost-result-pair section,.cost-accumulated section{min-width:0;padding:5px;border:1px solid #e0e6ed;background:#fff}
 .cost-result-pair h3,.cost-accumulated h3{margin:0 0 4px;color:#607187;font-size:9px}
 .cost-resource-list{display:flex;flex-wrap:wrap;gap:5px;min-height:25px}
+.content-viewport[data-tab="costInfo"]{overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .cost-resource-item{display:inline-flex;align-items:center;gap:3px;min-width:0;padding:2px 4px;border:1px solid #e0e6ed;background:#fff;white-space:nowrap}
 .cost-empty{color:#8994a3;font-size:11px}
 .cost-calc-actions{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;margin-top:6px}
