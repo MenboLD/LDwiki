@@ -273,6 +273,12 @@ export function createCostPage({ store, view, modeButtons, rankButtons, listPane
 
       function renderRange() {
         restoreRows();
+        const highestRow = rows.reduce((best, row) => Number(row.dataset.levelTo) > Number(best.dataset.levelTo) ? row : best, rows[0]);
+        rows.forEach((row) => {
+          const endOnly = selectedRows.length === 0 && row === highestRow;
+          row.setAttribute('aria-disabled', String(endOnly));
+          row.title = endOnly ? '範囲選択の終了レベルとして選べます' : '';
+        });
         if (selectedRows.length === 1) {
           const row = selectedRows[0];
           row.classList.add('is-range-start');
@@ -319,6 +325,8 @@ export function createCostPage({ store, view, modeButtons, rankButtons, listPane
       table.addEventListener('click', (event) => {
         const row = event.target.closest('.cost-range-row');
         if (!row || !table.contains(row)) return;
+        const highestRow = rows.reduce((best, item) => Number(item.dataset.levelTo) > Number(best.dataset.levelTo) ? item : best, rows[0]);
+        if (selectedRows.length === 0 && row === highestRow) return;
         if (selectedRows.length === 2 || (selectedRows.length === 1 && selectedRows[0] === row)) {
           selectedRows = [];
         } else {
@@ -333,6 +341,7 @@ export function createCostPage({ store, view, modeButtons, rankButtons, listPane
         event.preventDefault();
         row.click();
       });
+      renderRange();
     });
   }
 
@@ -342,24 +351,20 @@ export function createCostPage({ store, view, modeButtons, rankButtons, listPane
 
   function renderList() {
     const activeRank = rank();
-    const anchorLevel = activeRank.id === 'breakthrough' ? 15 : 1;
     if (activeRank.id !== 'breakthrough') {
       const rows = activeRank.costs.map((amount, index) => {
         const to = index + 2;
         const from = to - 1;
         return costRow(from, to, `Lv.${from} → ${to}`, `${costValueCell(activeRank.resourceId, amount)}${costValueCell(GOLD_ID, activeRank.gold[index])}`);
       });
-      const anchor = costRow(anchorLevel, anchorLevel, `Lv.${anchorLevel}`, '<td class="cost-range-static">－</td><td class="cost-range-static">－</td>');
-      listContent.innerHTML = tableHtml(`${activeRank.name}のアップグレードコスト`, ['レベル', 'ランクコスト', 'ゴールドコスト'], [anchor, ...rows]);
+      listContent.innerHTML = tableHtml(`${activeRank.name}のアップグレードコスト`, ['レベル', 'ランクコスト', 'ゴールドコスト'], rows);
       bindRangeTables();
       return;
     }
     const baseRows = activeRank.steps.map((step) => costRow(step.from, step.from + 1, `Lv.${step.from} → ${step.from + 1}`, `${costValueCell(activeRank.resourceId, step.rankCost)}${costValueCell(GOLD_ID, step.goldCost)}<td class="cost-range-static">${formatCost(step.chance * 100)}%</td><td class="cost-range-static">+${formatCost(step.bonus * 100)}%</td>`));
     const estimateRows = activeRank.steps.map((step) => costRow(step.from, step.from + 1, `Lv.${step.from} → ${step.from + 1}`, `${costValueCell(activeRank.resourceId, step.expectedRank)}${costValueCell(GOLD_ID, step.expectedGold)}${costValueCell(activeRank.resourceId, step.medianRank)}${costValueCell(GOLD_ID, step.medianGold)}`));
-    const baseAnchor = costRow(anchorLevel, anchorLevel, `Lv.${anchorLevel}`, '<td class="cost-range-static">－</td><td class="cost-range-static">－</td><td class="cost-range-static">－</td><td class="cost-range-static">－</td>');
-    const estimateAnchor = costRow(anchorLevel, anchorLevel, `Lv.${anchorLevel}`, '<td class="cost-range-static">－</td><td class="cost-range-static">－</td><td class="cost-range-static">－</td><td class="cost-range-static">－</td>');
-    listContent.innerHTML = tableHtml('突破のアップグレードコスト', ['レベル', 'ランクコスト', 'ゴールドコスト', '成功率', 'ボーナス'], [baseAnchor, ...baseRows], 'cost-breakthrough-base')
-      + tableHtml('突破コストの期待値・中央値', ['レベル', 'ランクコスト<br>（期待値）', 'ゴールドコスト<br>（期待値）', 'ランクコスト<br>（中央値）', 'ゴールドコスト<br>（中央値）'], [estimateAnchor, ...estimateRows], 'cost-breakthrough-estimate');
+    listContent.innerHTML = tableHtml('突破のアップグレードコスト', ['レベル', 'ランクコスト', 'ゴールドコスト', '成功率', 'ボーナス'], baseRows, 'cost-breakthrough-base')
+      + tableHtml('突破コストの期待値・中央値', ['レベル', 'ランクコスト<br>（期待値）', 'ゴールドコスト<br>（期待値）', 'ランクコスト<br>（中央値）', 'ゴールドコスト<br>（中央値）'], estimateRows, 'cost-breakthrough-estimate');
     bindRangeTables();
   }
 
