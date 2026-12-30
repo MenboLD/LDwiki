@@ -35,9 +35,9 @@ function formatCost(value) {
   return new Intl.NumberFormat('ja-JP', { maximumFractionDigits: 2 }).format(Number(value) || 0);
 }
 
-function costItemsHtml(values) {
+function costItemsHtml(values, includeZero = false) {
   return Object.entries(values)
-    .filter(([, value]) => Number(value) > 0)
+    .filter(([, value]) => Number(value) > 0 || includeZero)
     .map(([id, value]) => `<span class="cost-resource-item" title="${RESOURCE_NAMES[id] || id}" aria-label="${RESOURCE_NAMES[id] || id}: ${formatCost(value)}"><img src="${iconPath(id)}" alt="" loading="lazy"><strong>${formatCost(value)}</strong></span>`)
     .join('');
 }
@@ -82,23 +82,23 @@ export function createCostPage({ store, view, modeButtons, rankButtons, listPane
   const persist = () => localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   const rank = () => RANKS.find((item) => item.id === state.rankId) || RANKS[4];
   const validCurrentLevels = () => rank().id === 'breakthrough' ? Array.from({ length: 10 }, (_, index) => index + 15) : Array.from({ length: 14 }, (_, index) => index + 1);
-  const validTargetLevels = () => rank().id === 'breakthrough' ? Array.from({ length: 10 }, (_, index) => index + 16) : Array.from({ length: 14 }, (_, index) => index + 2);
+  const validTargetLevels = () => rank().id === 'breakthrough' ? Array.from({ length: 11 }, (_, index) => index + 15) : Array.from({ length: 15 }, (_, index) => index + 1);
 
   function ensureLevels() {
     const currents = validCurrentLevels();
     if (!currents.includes(Number(state.currentLevel))) state.currentLevel = rank().id === 'breakthrough' ? 15 : 6;
-    const targets = validTargetLevels().filter((level) => level > Number(state.currentLevel));
-    if (!targets.includes(Number(state.targetLevel))) state.targetLevel = targets.find((level) => level > Number(state.currentLevel)) ?? targets.at(-1);
+    const targets = validTargetLevels();
+    if (!targets.includes(Number(state.targetLevel))) state.targetLevel = targets[0];
   }
 
   function updateLevelPicker(container, values, selected, onSelect) {
-    container._costSelectLevel = onSelect;
+    container._costValues = values;
+    container._costSelected = selected;
     if (!container.dataset.costScrollBound) {
       container.dataset.costScrollBound = 'true';
       container.addEventListener('scroll', () => {
         clearTimeout(container._costScrollTimer);
         container._costScrollTimer = setTimeout(() => {
-          if (container._costCentering) return;
           const center = container.scrollTop + container.clientHeight / 2;
           const options = [...container.querySelectorAll('.cost-level-option')];
           const closest = options.reduce((best, option) => {
@@ -106,26 +106,27 @@ export function createCostPage({ store, view, modeButtons, rankButtons, listPane
             return !best || Math.abs(optionCenter - center) < Math.abs(best.offsetTop + best.offsetHeight / 2 - center) ? option : best;
           }, null);
           const value = Number(closest?.dataset.level);
-          const current = Number(container.querySelector('[aria-pressed="true"]')?.dataset.level);
-          if (Number.isFinite(value) && value !== current) container._costSelectLevel?.(value);
+          if (!Number.isFinite(value) || value === container._costSelected) return;
+          container._costSelected = value;
+          options.forEach((option) => option.setAttribute('aria-selected', String(Number(option.dataset.level) === value)));
+          container._costOnSelect?.(value);
         }, 90);
       }, { passive: true });
     }
+    container._costOnSelect = onSelect;
     container.replaceChildren(...values.map((level) => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'cost-level-option';
-      button.dataset.level = String(level);
-      button.setAttribute('aria-pressed', String(level === selected));
-      button.textContent = `Lv.${level}`;
-      button.addEventListener('click', () => onSelect(level));
-      return button;
+      const option = document.createElement('div');
+      option.className = 'cost-level-option';
+      option.dataset.level = String(level);
+      option.setAttribute('role', 'option');
+      option.setAttribute('aria-selected', String(level === selected));
+      option.textContent = `Lv.${level}`;
+      return option;
     }));
-    const active = container.querySelector('[aria-pressed="true"]');
+    container._costSelected = selected;
+    const active = container.querySelector('[aria-selected="true"]');
     if (active) {
-      container._costCentering = true;
       container.scrollTop = active.offsetTop - (container.clientHeight - active.offsetHeight) / 2;
-      setTimeout(() => { container._costCentering = false; }, 80);
     }
   }
 
@@ -205,10 +206,10 @@ export function createCostPage({ store, view, modeButtons, rankButtons, listPane
     const result = currentCalculation();
     const title = `Lv.${state.currentLevel} → ${state.targetLevel} のコスト`;
     if (result.isBreakthrough) {
-      selectedCost.innerHTML = `<h2>${title}</h2><div class="cost-result-pair"><section><h3>期待値</h3><div class="cost-resource-list">${costItemsHtml(result.expected)}</div></section><section><h3>中央値</h3><div class="cost-resource-list">${costItemsHtml(result.median)}</div></section></div>`;
+      selectedCost.innerHTML = `<h2>${title}</h2><div class="cost-result-pair"><section><h3>期待値</h3><div class="cost-resource-list">${costItemsHtml(result.expected, true)}</div></section><section><h3>中央値</h3><div class="cost-resource-list">${costItemsHtml(result.median, true)}</div></section></div>`;
       calcNote.textContent = '突破は失敗時の確率アップを含めて計算し、複数レベルでは成功回数分布から中央値を算出します。';
     } else {
-      selectedCost.innerHTML = `<h2>${title}</h2><div class="cost-resource-list">${costItemsHtml(result.expected)}</div>`;
+      selectedCost.innerHTML = `<h2>${title}</h2><div class="cost-resource-list">${costItemsHtml(result.expected, true)}</div>`;
       calcNote.textContent = '選択したレベル間の各段階コストを合算しています。';
     }
   }
@@ -238,11 +239,12 @@ export function createCostPage({ store, view, modeButtons, rankButtons, listPane
     if (state.mode === 'calc') {
       updateLevelPicker(currentLevel, validCurrentLevels(), Number(state.currentLevel), (level) => {
         state.currentLevel = level;
-        if (Number(state.targetLevel) <= level) state.targetLevel = validTargetLevels().find((target) => target > level);
-        persist(); render();
+        persist();
+        targetLevel.querySelectorAll('.cost-level-option').forEach((option) => option.setAttribute('aria-selected', String(Number(option.dataset.level) === Number(state.targetLevel))));
+        renderSelectedCost(); renderAccumulated();
       });
-      updateLevelPicker(targetLevel, validTargetLevels().filter((level) => level > Number(state.currentLevel)), Number(state.targetLevel), (level) => {
-        state.targetLevel = level; persist(); render();
+      updateLevelPicker(targetLevel, validTargetLevels(), Number(state.targetLevel), (level) => {
+        state.targetLevel = level; persist(); renderSelectedCost(); renderAccumulated();
       });
       renderSelectedCost();
       renderAccumulated();
