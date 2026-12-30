@@ -92,132 +92,184 @@ export function createCostPage({ store, view, modeButtons, rankButtons, listPane
   }
 
   function updateLevelPicker(container, values, selected, onSelect) {
-    container._costValues = values;
-    container._costSelected = selected;
-    if (!container.dataset.costDragBound) {
-      container.dataset.costDragBound = 'true';
-      let drag = null;
-      let frame = 0;
-      let inertia = 0;
+    const ROW = 29;
+    const stateWheel = container._costWheel || {
+      positionPx: 0, frame: 0, wheelTimer: 0, drag: null, selected: Number(selected),
+      items: [], values: [], onSelect: null,
+    };
+    stateWheel.values = values;
+    stateWheel.onSelect = onSelect;
+    const selectedIndex = Math.max(0, values.indexOf(Number(selected)));
 
-      const nearestOffset = () => {
-        const center = container.scrollTop + container.clientHeight / 2;
-        const options = [...container.querySelectorAll('.cost-level-option')];
-        const nearest = options.reduce((best, option) => {
-          const optionCenter = option.offsetTop + option.offsetHeight / 2;
-          return !best || Math.abs(optionCenter - center) < Math.abs(best.offsetTop + best.offsetHeight / 2 - center) ? option : best;
-        }, null);
-        return nearest ? nearest.offsetTop - (container.clientHeight - nearest.offsetHeight) / 2 : container.scrollTop;
-      };
+    function clamp(value, min, max) { return Math.max(min, Math.min(max, value)); }
+    function nearestIndex() { return clamp(Math.round(stateWheel.positionPx / ROW), 0, stateWheel.values.length - 1); }
+    function renderWheel() {
+      const position = clamp(stateWheel.positionPx / ROW, 0, stateWheel.values.length - 1);
+      const nearest = Math.round(position);
+      stateWheel.items.forEach((item, index) => {
+        const distance = index - position;
+        const absoluteDistance = Math.abs(distance);
+        const angle = clamp(-distance * 24, -75, 75);
+        const scale = Math.max(0.72, 1 - absoluteDistance * 0.09);
+        const opacity = Math.max(0.12, 1 - absoluteDistance * 0.30);
+        const label = item.firstElementChild;
+        label.style.transform = `perspective(220px) rotateX(${angle}deg) scale(${scale})`;
+        label.style.opacity = String(opacity);
+        item.classList.toggle('is-selected', index === nearest);
+      });
+      const value = stateWheel.values[nearest];
+      container.setAttribute('aria-valuenow', String(value));
+      container.setAttribute('aria-valuetext', `Lv.${value}`);
+      if (value !== stateWheel.selected) {
+        stateWheel.selected = value;
+        stateWheel.onSelect?.(value);
+      }
+    }
+    function setPosition(px) {
+      stateWheel.positionPx = clamp(px, 0, Math.max(0, (stateWheel.values.length - 1) * ROW));
+      container.scrollTop = stateWheel.positionPx;
+      renderWheel();
+    }
+    function stopMotion() {
+      cancelAnimationFrame(stateWheel.frame);
+      stateWheel.frame = 0;
+      clearTimeout(stateWheel.wheelTimer);
+      stateWheel.wheelTimer = 0;
+    }
+    function goTo(index, smooth = true) {
+      stopMotion();
+      const target = clamp(index, 0, stateWheel.values.length - 1) * ROW;
+      const from = stateWheel.positionPx;
+      if (!smooth || matchMedia('(prefers-reduced-motion: reduce)').matches || Math.abs(target - from) < 0.5) {
+        setPosition(target);
+        return;
+      }
+      const start = performance.now();
+      const duration = 180;
+      function tick(now) {
+        const progress = clamp((now - start) / duration, 0, 1);
+        setPosition(from + (target - from) * (1 - (1 - progress) ** 3));
+        if (progress < 1) stateWheel.frame = requestAnimationFrame(tick);
+        else { stateWheel.frame = 0; setPosition(target); }
+      }
+      stateWheel.frame = requestAnimationFrame(tick);
+    }
+    function startInertia(releaseVelocity) {
+      stopMotion();
+      const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      let velocity = clamp(releaseVelocity * 1.2, -4, 4);
+      if (reducedMotion || Math.abs(velocity) < 0.045) {
+        goTo(nearestIndex());
+        return;
+      }
+      let last = performance.now();
+      function tick(now) {
+        const elapsed = Math.max(0, now - last);
+        last = now;
+        const frictionTime = 340;
+        const decay = Math.exp(-elapsed / frictionTime);
+        const next = stateWheel.positionPx + velocity * frictionTime * (1 - decay);
+        velocity *= decay;
+        setPosition(next);
+        if (next <= 0 || next >= (stateWheel.values.length - 1) * ROW || Math.abs(velocity) < 0.045) {
+          stateWheel.frame = 0;
+          goTo(nearestIndex());
+        } else stateWheel.frame = requestAnimationFrame(tick);
+      }
+      stateWheel.frame = requestAnimationFrame(tick);
+    }
+    function recordSample(y, now) {
+      const samples = stateWheel.drag.samples;
+      samples.push({ y, time: now });
+      while (samples.length > 2 && samples[1].time < now - 100) samples.shift();
+    }
+    function moveDrag(y, now) {
+      const drag = stateWheel.drag;
+      const delta = y - drag.startY;
+      if (!drag.moved && Math.abs(delta) < 4) return;
+      drag.moved = true;
+      setPosition(drag.startPosition - delta);
+      recordSample(y, now);
+    }
 
-      const snapToNearest = () => {
-        container.scrollTo({ top: nearestOffset(), behavior: 'smooth' });
-      };
-
+    if (!container.dataset.costWheelBound) {
+      container.dataset.costWheelBound = 'true';
       container.addEventListener('pointerdown', (event) => {
-        if (event.pointerType === 'mouse' && event.button !== 0) return;
-        if (frame) cancelAnimationFrame(frame);
-        frame = 0;
-        inertia = 0;
-        drag = {
-          pointerId: event.pointerId,
-          startY: event.clientY,
-          lastY: event.clientY,
-          startScroll: container.scrollTop,
-          lastScroll: container.scrollTop,
-          lastTime: performance.now(),
-          velocity: 0,
-          moved: false,
-        };
-        container.classList.add('is-dragging');
-        container.setPointerCapture?.(event.pointerId);
-      });
-
-      container.addEventListener('pointermove', (event) => {
-        if (!drag || event.pointerId !== drag.pointerId) return;
+        if (!event.isPrimary || event.button !== 0 || stateWheel.drag) return;
+        const interrupted = Boolean(stateWheel.frame || stateWheel.wheelTimer);
+        stopMotion();
         const now = performance.now();
-        const nextScroll = drag.startScroll + drag.startY - event.clientY;
-        const maxScroll = Math.max(0, container.scrollHeight - container.clientHeight);
-        container.scrollTop = Math.max(0, Math.min(maxScroll, nextScroll));
-        drag.moved ||= Math.abs(event.clientY - drag.startY) > 5;
-        const elapsed = Math.max(1, now - drag.lastTime);
-        drag.velocity = (container.scrollTop - drag.lastScroll) / elapsed;
-        drag.lastY = event.clientY;
-        drag.lastScroll = container.scrollTop;
-        drag.lastTime = now;
-        if (event.cancelable) event.preventDefault();
+        stateWheel.drag = { id: event.pointerId, startY: event.clientY, startPosition: stateWheel.positionPx, moved: false, interrupted, samples: [{ y: event.clientY, time: now }] };
+        container.focus({ preventScroll: true });
+        container.setPointerCapture(event.pointerId);
+        container.classList.add('is-dragging');
       });
-
-      const finishDrag = (event) => {
-        if (!drag || event.pointerId !== drag.pointerId) return;
-        const moved = drag.moved;
-        inertia = Math.max(-2.2, Math.min(2.2, drag.velocity * 1.25));
-        drag = null;
+      container.addEventListener('pointermove', (event) => {
+        if (!stateWheel.drag || stateWheel.drag.id !== event.pointerId) return;
+        moveDrag(event.clientY, performance.now());
+      });
+      const finishDrag = (event, cancelled = false) => {
+        if (!stateWheel.drag || stateWheel.drag.id !== event.pointerId) return;
+        const now = performance.now();
+        if (!cancelled && event.clientY !== stateWheel.drag.samples.at(-1)?.y) moveDrag(event.clientY, now);
+        const previous = stateWheel.drag;
+        stateWheel.drag = null;
         container.classList.remove('is-dragging');
-        if (moved) {
-          container._costSuppressClick = true;
-          setTimeout(() => { container._costSuppressClick = false; }, 250);
+        if (container.hasPointerCapture(event.pointerId)) container.releasePointerCapture(event.pointerId);
+        if (cancelled || !previous.moved) { goTo(nearestIndex()); return; }
+        const samples = previous.samples;
+        const last = samples.at(-1);
+        const recent = samples.filter((sample) => sample.time >= last.time - 100);
+        const first = recent.length >= 2 ? recent[0] : samples.at(-2);
+        let velocity = 0;
+        if (first && now - last.time < 80 && last.time - first.time <= 160) {
+          velocity = (first.y - last.y) / Math.max(8, now - first.time);
         }
-        if (Math.abs(inertia) < 0.045) {
-          snapToNearest();
-          return;
-        }
-        let previousTime = performance.now();
-        const coast = (now) => {
-          const elapsed = Math.min(32, now - previousTime);
-          previousTime = now;
-          const prior = container.scrollTop;
-          const maxScroll = Math.max(0, container.scrollHeight - container.clientHeight);
-          container.scrollTop = Math.max(0, Math.min(maxScroll, prior + inertia * elapsed));
-          inertia *= Math.exp(-elapsed / 230);
-          const reachedEdge = container.scrollTop === prior && Math.abs(inertia) > 0.045;
-          if (Math.abs(inertia) < 0.045 || reachedEdge) {
-            frame = 0;
-            snapToNearest();
-            return;
-          }
-          frame = requestAnimationFrame(coast);
-        };
-        frame = requestAnimationFrame(coast);
+        startInertia(velocity);
       };
+      container.addEventListener('pointerup', (event) => finishDrag(event));
+      container.addEventListener('pointercancel', (event) => finishDrag(event, true));
+      container.addEventListener('lostpointercapture', (event) => finishDrag(event, true));
+      container.addEventListener('wheel', (event) => {
+        if (event.ctrlKey) return;
+        event.preventDefault();
+        if (stateWheel.drag) return;
+        stopMotion();
+        const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? container.clientHeight : 1;
+        setPosition(stateWheel.positionPx + event.deltaY * unit);
+        stateWheel.wheelTimer = setTimeout(() => {
+          stateWheel.wheelTimer = 0;
+          goTo(nearestIndex());
+        }, 140);
+      }, { passive: false });
+      container.addEventListener('keydown', (event) => {
+        const index = nearestIndex();
+        const targets = { ArrowUp: index - 1, ArrowDown: index + 1, PageUp: index - 5, PageDown: index + 5, Home: 0, End: stateWheel.values.length - 1 };
+        if (!Object.prototype.hasOwnProperty.call(targets, event.key)) return;
+        event.preventDefault();
+        goTo(targets[event.key], false);
+      });
+    }
 
-      container.addEventListener('pointerup', finishDrag);
-      container.addEventListener('pointercancel', finishDrag);
-    }
-    if (!container.dataset.costScrollBound) {
-      container.dataset.costScrollBound = 'true';
-      container.addEventListener('scroll', () => {
-        clearTimeout(container._costScrollTimer);
-        container._costScrollTimer = setTimeout(() => {
-          const center = container.scrollTop + container.clientHeight / 2;
-          const options = [...container.querySelectorAll('.cost-level-option')];
-          const closest = options.reduce((best, option) => {
-            const optionCenter = option.offsetTop + option.offsetHeight / 2;
-            return !best || Math.abs(optionCenter - center) < Math.abs(best.offsetTop + best.offsetHeight / 2 - center) ? option : best;
-          }, null);
-          const value = Number(closest?.dataset.level);
-          if (!Number.isFinite(value) || value === container._costSelected) return;
-          container._costSelected = value;
-          options.forEach((option) => option.setAttribute('aria-selected', String(Number(option.dataset.level) === value)));
-          container._costOnSelect?.(value);
-        }, 90);
-      }, { passive: true });
-    }
-    container._costOnSelect = onSelect;
-    container.replaceChildren(...values.map((level) => {
-      const option = document.createElement('div');
-      option.className = 'cost-level-option';
-      option.dataset.level = String(level);
-      option.setAttribute('role', 'option');
-      option.setAttribute('aria-selected', String(level === selected));
-      option.textContent = `Lv.${level}`;
-      return option;
-    }));
-    container._costSelected = selected;
-    const active = container.querySelector('[aria-selected="true"]');
-    if (active) {
-      container.scrollTop = active.offsetTop - (container.clientHeight - active.offsetHeight) / 2;
-    }
+    stateWheel.items = values.map((level) => {
+      const item = document.createElement('div');
+      item.className = 'cost-level-option';
+      item.setAttribute('aria-hidden', 'true');
+      const label = document.createElement('span');
+      label.textContent = `Lv.${level}`;
+      item.append(label);
+      return item;
+    });
+    container.replaceChildren(
+      Object.assign(document.createElement('div'), { className: 'cost-level-spacer' }),
+      ...stateWheel.items,
+      Object.assign(document.createElement('div'), { className: 'cost-level-spacer' }),
+    );
+    container.setAttribute('aria-valuemin', String(values[0]));
+    container.setAttribute('aria-valuemax', String(values.at(-1)));
+    container._costWheel = stateWheel;
+    stateWheel.selected = Number(selected);
+    setPosition(selectedIndex * ROW);
   }
 
   function renderRanks() {
