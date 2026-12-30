@@ -87,6 +87,8 @@ html,body{touch-action:pan-x pan-y}
 .cost-view-switch button{min-height:37px;border:1px solid #cbd5e1;background:#f4f6f9;color:#344760;font:inherit;font-size:11px;font-weight:750}
 .cost-view-switch button[aria-pressed="true"]{border-color:#17365d;background:#315d91;color:#fff;box-shadow:inset 0 2px 4px #102b4a}
 .cost-rank-buttons{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin:6px 0}
+.cost-rank-buttons.is-calc-mode{grid-template-columns:repeat(6,minmax(0,1fr))}
+.cost-rank-buttons.is-calc-mode button[data-rank-id="mythicalHyper"]{grid-column:span 2;font-size:clamp(6px,1.9vw,8px)}
 .cost-rank-buttons button{min-width:0;min-height:34px;padding:3px 1px;border:1px solid #cbd5e1;background:#f3f5f8;color:#40536d;font:inherit;font-size:clamp(7px,2.35vw,10px);font-weight:750;white-space:nowrap}
 .cost-rank-buttons button.is-selected{border-color:#245487;background:#315d91;color:#fff;box-shadow:inset 0 2px 4px #102b4a}
 .cost-data-section{margin-top:8px}.cost-data-section h2,.cost-selected-cost h2,.cost-accumulated h2{margin:0 0 5px;color:#203b5d;font-size:12px}
@@ -112,6 +114,7 @@ html,body{touch-action:pan-x pan-y}
 .cost-level-spacer{height:58px;pointer-events:none}
 .cost-calc-note{margin:5px 1px;color:#6a7890;font-size:9px;line-height:1.4}
 .cost-selected-cost,.cost-accumulated{margin-top:7px;padding:7px;border:1px solid #d6e0eb;background:#f8fafc}
+.cost-selected-heading{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:5px}.cost-selected-heading h2{margin:0;min-width:0}.cost-stat-switch{display:flex;align-items:center;gap:4px;flex:0 0 auto;color:#53647b;font-size:9px;font-weight:750;white-space:nowrap}.cost-stat-toggle{position:relative;width:32px;height:18px;padding:0;border:1px solid #9aabba;border-radius:12px;background:#cbd3de;cursor:pointer}.cost-stat-toggle span{position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#fff;box-shadow:0 1px 2px #17243555;transition:transform .16s ease}.cost-stat-toggle[aria-checked="true"]{border-color:#315d91;background:#315d91}.cost-stat-toggle[aria-checked="true"] span{transform:translateX(14px)}
 .cost-result-pair{display:grid;grid-template-columns:1fr 1fr;gap:5px}.cost-result-pair section,.cost-accumulated section{min-width:0;padding:5px;border:1px solid #e0e6ed;background:#fff}
 .cost-result-pair h3,.cost-accumulated h3{margin:0 0 4px;color:#607187;font-size:9px}
 .cost-resource-list{display:flex;flex-wrap:wrap;gap:5px;min-height:25px}
