@@ -6,6 +6,9 @@ const RESOURCE_NAMES = {
 };
 const RANKS = window.LD_UNIT_UPGRADE_COST_DATA.ranks;
 const EMPTY_TOTALS = () => ({ expected: {}, median: {} });
+const ATTEMPT_DISTRIBUTION_CACHE = new Map();
+const MEDIAN_RESULT_CACHE = new Map();
+const MEDIAN_DISTRIBUTION_CACHE = new WeakMap();
 
 function readState() {
   const initial = { mode: 'list', rankId: 'mythical', currentLevel: 6, targetLevel: 12, breakthroughStatistic: 'expected', totals: EMPTY_TOTALS(), deterministicMedian: {}, stochasticSteps: [], history: [] };
@@ -44,6 +47,8 @@ function costItemsHtml(values, includeZero = false) {
 }
 
 function attemptsDistribution(step) {
+  const cacheKey = `${step.chance}|${step.bonus}`;
+  if (ATTEMPT_DISTRIBUTION_CACHE.has(cacheKey)) return ATTEMPT_DISTRIBUTION_CACHE.get(cacheKey);
   const distribution = [];
   let survival = 1;
   for (let failures = 0; failures < 2000; failures += 1) {
@@ -53,12 +58,33 @@ function attemptsDistribution(step) {
     if (chance >= 1 || survival < 1e-13) break;
   }
   const total = distribution.reduce((sum, item) => sum + item.probability, 0);
-  return distribution.map((item) => ({ ...item, probability: item.probability / total }));
+  const normalized = distribution.map((item) => ({ ...item, probability: item.probability / total }));
+  ATTEMPT_DISTRIBUTION_CACHE.set(cacheKey, normalized);
+  return normalized;
 }
 
 function medianTotal(steps, costKey) {
+  const stepKey = (step) => `${step.from}:${step.chance}:${step.bonus}:${step[costKey]}`;
+  const signature = `${costKey}|${steps.map(stepKey).join(';')}`;
+  if (MEDIAN_RESULT_CACHE.has(signature)) return MEDIAN_RESULT_CACHE.get(signature);
+
+  let byCost = MEDIAN_DISTRIBUTION_CACHE.get(steps);
+  if (!byCost) {
+    byCost = new Map();
+    MEDIAN_DISTRIBUTION_CACHE.set(steps, byCost);
+  }
+  const cached = byCost.get(costKey);
   let distribution = new Map([[0, 1]]);
-  for (const step of steps) {
+  let startIndex = 0;
+  if (cached && cached.length <= steps.length) {
+    const prefix = steps.slice(0, cached.length).map(stepKey).join(';');
+    if (prefix === cached.prefix) {
+      distribution = cached.distribution;
+      startIndex = cached.length;
+    }
+  }
+  for (let index = startIndex; index < steps.length; index += 1) {
+    const step = steps[index];
     const next = new Map();
     const attempts = attemptsDistribution(step);
     for (const [existingCost, existingProbability] of distribution) {
@@ -69,13 +95,21 @@ function medianTotal(steps, costKey) {
     }
     distribution = next;
   }
+  byCost.set(costKey, { length: steps.length, prefix: steps.map(stepKey).join(';'), distribution });
   let cumulative = 0;
   const ordered = [...distribution.entries()].sort((a, b) => a[0] - b[0]);
   for (const [amount, probability] of ordered) {
     cumulative += probability;
-    if (cumulative >= 0.5) return amount;
+    if (cumulative >= 0.5) {
+      if (MEDIAN_RESULT_CACHE.size >= 128) MEDIAN_RESULT_CACHE.delete(MEDIAN_RESULT_CACHE.keys().next().value);
+      MEDIAN_RESULT_CACHE.set(signature, amount);
+      return amount;
+    }
   }
-  return ordered.at(-1)?.[0] || 0;
+  const result = ordered.at(-1)?.[0] || 0;
+  if (MEDIAN_RESULT_CACHE.size >= 128) MEDIAN_RESULT_CACHE.delete(MEDIAN_RESULT_CACHE.keys().next().value);
+  MEDIAN_RESULT_CACHE.set(signature, result);
+  return result;
 }
 
 export function createCostPage({ store, view, modeButtons, rankButtons, listPanel, calcPanel, listContent, currentLevel, targetLevel, calcNote, selectedCost, accumulated, addButton, resetButton, undoButton }) {
@@ -582,22 +616,26 @@ export function createCostPage({ store, view, modeButtons, rankButtons, listPane
   }
 
   function renderAccumulated() {
-    const activeRank = rank();
     const medianValues = { ...state.deterministicMedian };
     if (state.stochasticSteps.length) {
       medianValues['140'] = (medianValues['140'] || 0) + medianTotal(state.stochasticSteps, 'rankCost');
       medianValues[GOLD_ID] = (medianValues[GOLD_ID] || 0) + medianTotal(state.stochasticSteps, 'goldCost');
     }
-    const showMedian = activeRank.id === 'breakthrough' || state.stochasticSteps.length > 0;
-    accumulated.innerHTML = `<h2>追加したコストの合計</h2><section><h3>${showMedian ? '期待値' : 'コスト'}</h3><div class="cost-resource-list">${costItemsHtml(state.totals.expected)}</div></section>${showMedian ? `<section><h3>中央値</h3><div class="cost-resource-list">${costItemsHtml(medianValues)}</div></section>` : ''}`;
+    const hasBreakthrough = state.stochasticSteps.length > 0;
+    const values = hasBreakthrough && state.breakthroughStatistic === 'median' ? medianValues : state.totals.expected;
+    const toggle = hasBreakthrough
+      ? `<div class="cost-stat-switch"><span>期待値</span><button type="button" class="cost-stat-toggle" data-breakthrough-stat-toggle aria-label="追加合計の表示を切り替える" role="switch" aria-checked="${state.breakthroughStatistic === 'median'}"><span></span></button><span>中央値</span></div>`
+      : '';
+    accumulated.innerHTML = `<div class="cost-selected-heading"><h2>追加したコストの合計</h2>${toggle}</div><div class="cost-resource-list">${costItemsHtml(values)}</div>`;
     undoButton.disabled = state.history.length === 0;
   }
 
-  selectedCost.addEventListener('click', (event) => {
+  calcPanel.addEventListener('click', (event) => {
     if (!event.target.closest('[data-breakthrough-stat-toggle]')) return;
     state.breakthroughStatistic = state.breakthroughStatistic === 'expected' ? 'median' : 'expected';
     persist();
     renderSelectedCost();
+    renderAccumulated();
   });
 
   function render() {
