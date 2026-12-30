@@ -41,11 +41,10 @@
     position: relative;
     z-index: 1;
     height: 100%;
-    overflow-y: auto;
+    overflow-y: hidden;
     overflow-x: hidden;
-    scroll-snap-type: y mandatory;
     overscroll-behavior-y: contain;
-    touch-action: pan-y;
+    touch-action: none;
     scrollbar-width: none;
     -webkit-user-select: none;
     user-select: none;
@@ -56,7 +55,7 @@
       transparent, #000 24%, #000 76%, transparent);
   }
   .wheel::-webkit-scrollbar { display: none; }
-  .wheel.dragging { scroll-snap-type: none; cursor: grabbing; }
+  .wheel.dragging { cursor: grabbing; }
   .wheel:focus { outline: none; }
   .picker:focus-within { outline: 2px solid #8baaff; outline-offset: 3px; }
   .spacer { height: calc((var(--height) - var(--row)) / 2); }
@@ -64,7 +63,6 @@
     height: var(--row);
     display: grid;
     place-items: center;
-    scroll-snap-align: center;
   }
   .item span {
     display: block;
@@ -124,16 +122,27 @@
   const ROW = items[0].offsetHeight;
   const maxIndex = items.length - 1;
   let selected = null;
+  // 慣性の調整（速度: px/ms、時間: ms）
+  const FLICK_GAIN = 1.20;  // フリックの勢い
+  const FRICTION_TIME = 340; // 大きいほど長く滑る
+  const MAX_SPEED = 4.0;
+  const MIN_SPEED = 0.045;
+  const SAMPLE_TIME = 100;
+  const RELEASE_PAUSE = 80;
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+  let positionPx = 0;
   let frame = 0;
+  let wheelTimer = 0;
   let drag = null;
 
   function nearestIndex() {
-    return clamp(Math.round(wheel.scrollTop / ROW), 0, maxIndex);
+    return clamp(Math.round(positionPx / ROW), 0, maxIndex);
   }
 
   // スクロール位置に応じて各項目を立体的に変形
   function render() {
-    const position = clamp(wheel.scrollTop / ROW, 0, maxIndex);
+    const position = clamp(positionPx / ROW, 0, maxIndex);
     const index = Math.round(position);
     items.forEach((item, i) => {
       const distance = i - position;
@@ -159,71 +168,156 @@
     }
   }
 
-  wheel.addEventListener('scroll', () => {
-    if (!frame) {
-      frame = requestAnimationFrame(() => {
-        frame = 0;
-        render();
-      });
-    }
-  }, { passive: true });
-
-  function goTo(index, smooth = true) {
-    wheel.scrollTo({
-      top: clamp(index, 0, maxIndex) * ROW,
-      behavior: smooth ? 'smooth' : 'auto'
-    });
+  // スクロール位置を一元管理。小数精度の位置を慣性計算に使う。
+  function setPosition(px) {
+    positionPx = clamp(px, 0, maxIndex * ROW);
+    wheel.scrollTop = positionPx;
+    render();
   }
 
-  // タッチスワイプ・ホイールはブラウザ標準のスクロールを使用
-  // PCのマウスドラッグだけPointer Eventsで補う
+  function stopMotion() {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    clearTimeout(wheelTimer);
+    wheelTimer = 0;
+  }
+
+  // 最寄りの項目へ吸着。操作の途中でも中断できる。
+  function goTo(index, smooth = true) {
+    stopMotion();
+    const target = clamp(index, 0, maxIndex) * ROW;
+    const from = positionPx;
+    if (!smooth || reducedMotion.matches || Math.abs(target - from) < 0.5) {
+      setPosition(target);
+      return;
+    }
+    const start = performance.now();
+    const duration = 180;
+    function tick(now) {
+      const t = clamp((now - start) / duration, 0, 1);
+      setPosition(from + (target - from) * (1 - (1 - t) ** 3));
+      if (t < 1) frame = requestAnimationFrame(tick);
+      else { frame = 0; setPosition(target); }
+    }
+    frame = requestAnimationFrame(tick);
+  }
+
+  // 指を離したときの速度を受け取り、徐々に減速させる。
+  // 指数減衰を用いるため、60Hz/120Hzでもほぼ同じ距離を移動する。
+  function startInertia(releaseVelocity) {
+    stopMotion();
+    let velocity = clamp(releaseVelocity * FLICK_GAIN, -MAX_SPEED, MAX_SPEED);
+    if (reducedMotion.matches || Math.abs(velocity) < MIN_SPEED) {
+      goTo(nearestIndex());
+      return;
+    }
+    let last = performance.now();
+    function tick(now) {
+      const dt = Math.max(0, now - last);
+      last = now;
+      const decay = Math.exp(-dt / FRICTION_TIME);
+      const next = positionPx + velocity * FRICTION_TIME * (1 - decay);
+      velocity *= decay;
+      setPosition(next);
+      if (next <= 0 || next >= maxIndex * ROW || Math.abs(velocity) < MIN_SPEED) {
+        frame = 0;
+        goTo(nearestIndex());
+      } else {
+        frame = requestAnimationFrame(tick);
+      }
+    }
+    frame = requestAnimationFrame(tick);
+  }
+
+  // タッチ・ペン・マウスで同一のドラッグ／フリック処理を使う。
   wheel.addEventListener('pointerdown', e => {
-    if (e.pointerType !== 'mouse' || e.button !== 0 || drag) return;
+    if (!e.isPrimary || e.button !== 0 || drag) return;
     const item = e.target.closest('.item');
+    const interrupted = Boolean(frame || wheelTimer);
+    stopMotion();
+    const now = performance.now();
     drag = {
       id: e.pointerId,
       y: e.clientY,
-      top: wheel.scrollTop,
+      top: positionPx,
       index: item ? Number(item.dataset.index) : null,
-      moved: false
+      moved: false,
+      interrupted,
+      samples: [{ y: e.clientY, t: now }]
     };
     wheel.focus({ preventScroll: true });
     wheel.setPointerCapture(e.pointerId);
+    wheel.classList.add('dragging');
   });
+
+  function recordSample(y, now) {
+    const samples = drag.samples;
+    samples.push({ y, t: now });
+    // 直近の速度を使い、古い動きは捨てる。
+    while (samples.length > 2 && samples[1].t < now - SAMPLE_TIME) {
+      samples.shift();
+    }
+  }
+
+  function moveDrag(y, now) {
+    const dy = y - drag.y;
+    if (!drag.moved && Math.abs(dy) < 4) return;
+    drag.moved = true;
+    setPosition(drag.top - dy);
+    recordSample(y, now);
+  }
 
   wheel.addEventListener('pointermove', e => {
     if (!drag || drag.id !== e.pointerId) return;
-    const dy = e.clientY - drag.y;
-    if (!drag.moved && Math.abs(dy) < 4) return;
-    if (!drag.moved) {
-      drag.moved = true;
-      wheel.classList.add('dragging');
-    }
-    wheel.scrollTop = drag.top - dy;
+    moveDrag(e.clientY, performance.now());
   });
 
   function finishDrag(e, cancelled = false) {
     if (!drag || drag.id !== e.pointerId) return;
+    const now = performance.now();
+    if (!cancelled && e.clientY !== drag.samples[drag.samples.length - 1].y) {
+      moveDrag(e.clientY, now);
+    }
     const previous = drag;
-    const index = nearestIndex();
     drag = null;
     wheel.classList.remove('dragging');
-    if (wheel.hasPointerCapture(e.pointerId)) {
-      wheel.releasePointerCapture(e.pointerId);
+    if (wheel.hasPointerCapture(e.pointerId)) wheel.releasePointerCapture(e.pointerId);
+
+    if (cancelled) { goTo(nearestIndex()); return; }
+    if (!previous.moved) {
+      // 回転中のタップは、その場で停止する操作として扱う。
+      goTo(previous.interrupted || previous.index === null ? nearestIndex() : previous.index);
+      return;
     }
-    if (previous.moved) goTo(index);
-    else if (!cancelled && previous.index !== null) goTo(previous.index);
+
+    const samples = previous.samples;
+    const last = samples[samples.length - 1];
+    const recent = samples.filter(s => s.t >= last.t - SAMPLE_TIME);
+    const first = recent.length >= 2 ? recent[0] : samples[samples.length - 2];
+    let velocity = 0;
+    if (first && now - last.t < RELEASE_PAUSE && last.t - first.t <= 160) {
+      const elapsed = Math.max(8, now - first.t);
+      velocity = (first.y - last.y) / elapsed;
+    }
+    startInertia(velocity);
   }
   wheel.addEventListener('pointerup', e => finishDrag(e));
   wheel.addEventListener('pointercancel', e => finishDrag(e, true));
   wheel.addEventListener('lostpointercapture', e => finishDrag(e, true));
 
-  // タップでも選択できる（マウスクリックは上のpointerupで処理）
-  wheel.addEventListener('click', e => {
-    if (e.pointerType === 'mouse') return;
-    const item = e.target.closest('.item');
-    if (item) goTo(Number(item.dataset.index));
-  });
+  // マウスホイール・トラックパッドも対応。入力停止後に吸着。
+  wheel.addEventListener('wheel', e => {
+    if (e.ctrlKey) return; // ブラウザのズーム操作は妨げない
+    e.preventDefault();
+    if (drag) return;
+    stopMotion();
+    const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? wheel.clientHeight : 1;
+    setPosition(positionPx + e.deltaY * unit);
+    wheelTimer = setTimeout(() => {
+      wheelTimer = 0;
+      goTo(nearestIndex());
+    }, 140);
+  }, { passive: false });
 
   // キーボード操作にも対応
   wheel.addEventListener('keydown', e => {
