@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lv ドラムロールピッカー</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    background: #15171b;
+    color: #f4f4f5;
+    font: 16px -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+  .demo { width: min(280px, 90vw); text-align: center; }
+  .picker {
+    --row: 44px;
+    --height: calc(var(--row) * 5);
+    position: relative;
+    height: var(--height);
+    border-radius: 16px;
+    background: #202329;
+    overflow: hidden;
+  }
+  .highlight {
+    position: absolute;
+    top: 50%;
+    left: 8px;
+    right: 8px;
+    height: var(--row);
+    transform: translateY(-50%);
+    border-radius: 9px;
+    background: #353943;
+    border-block: 1px solid #535965;
+    pointer-events: none;
+  }
+  .wheel {
+    position: relative;
+    z-index: 1;
+    height: 100%;
+    overflow-y: auto;
+    overflow-x: hidden;
+    scroll-snap-type: y mandatory;
+    overscroll-behavior-y: contain;
+    touch-action: pan-y;
+    scrollbar-width: none;
+    -webkit-user-select: none;
+    user-select: none;
+    cursor: grab;
+    -webkit-mask-image: linear-gradient(to bottom,
+      transparent, #000 24%, #000 76%, transparent);
+    mask-image: linear-gradient(to bottom,
+      transparent, #000 24%, #000 76%, transparent);
+  }
+  .wheel::-webkit-scrollbar { display: none; }
+  .wheel.dragging { scroll-snap-type: none; cursor: grabbing; }
+  .wheel:focus { outline: none; }
+  .picker:focus-within { outline: 2px solid #8baaff; outline-offset: 3px; }
+  .spacer { height: calc((var(--height) - var(--row)) / 2); }
+  .item {
+    height: var(--row);
+    display: grid;
+    place-items: center;
+    scroll-snap-align: center;
+  }
+  .item span {
+    display: block;
+    font-size: 22px;
+    font-weight: 500;
+    pointer-events: none;
+  }
+  .item.selected span { font-weight: 700; }
+  #selectedText { color: #a8bfff; font-weight: 700; }
+</style>
+</head>
+<body>
+<main class="demo">
+  <h2>レベル選択</h2>
+  <div class="picker">
+    <div class="highlight" aria-hidden="true"></div>
+    <div id="wheel" class="wheel" tabindex="0"
+         role="spinbutton" aria-label="レベル"
+         aria-valuemin="1" aria-valuemax="25" aria-valuenow="1">
+    </div>
+  </div>
+  <p>選択中：<output id="selectedText">Lv1</output></p>
+  <input type="hidden" id="selectedLevel" name="level" value="1">
+</main>
+<script>
+  const MIN = 1;
+  const MAX = 25;
+  const INITIAL = 1;
+  const wheel = document.getElementById('wheel');
+  const output = document.getElementById('selectedText');
+  const hidden = document.getElementById('selectedLevel');
+  const items = [];
+  const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+
+  function addSpacer() {
+    const spacer = document.createElement('div');
+    spacer.className = 'spacer';
+    spacer.setAttribute('aria-hidden', 'true');
+    wheel.append(spacer);
+  }
+
+  // 先頭と末尾も中央までスクロールできるようにする
+  addSpacer();
+  for (let lv = MIN; lv <= MAX; lv++) {
+    const item = document.createElement('div');
+    item.className = 'item';
+    item.dataset.index = lv - MIN;
+    item.setAttribute('aria-hidden', 'true');
+    const span = document.createElement('span');
+    span.textContent = `Lv${lv}`;
+    item.append(span);
+    wheel.append(item);
+    items.push(item);
+  }
+  addSpacer();
+
+  const ROW = items[0].offsetHeight;
+  const maxIndex = items.length - 1;
+  let selected = null;
+  let frame = 0;
+  let drag = null;
+
+  function nearestIndex() {
+    return clamp(Math.round(wheel.scrollTop / ROW), 0, maxIndex);
+  }
+
+  // スクロール位置に応じて各項目を立体的に変形
+  function render() {
+    const position = clamp(wheel.scrollTop / ROW, 0, maxIndex);
+    const index = Math.round(position);
+    items.forEach((item, i) => {
+      const distance = i - position;
+      const abs = Math.abs(distance);
+      const angle = clamp(-distance * 24, -75, 75);
+      const scale = Math.max(0.72, 1 - abs * 0.09);
+      const opacity = Math.max(0.12, 1 - abs * 0.30);
+      const span = item.firstElementChild;
+      span.style.transform = `perspective(220px) rotateX(${angle}deg) scale(${scale})`;
+      span.style.opacity = opacity;
+      item.classList.toggle('selected', i === index);
+    });
+
+    // スワイプ中も中央に最も近い値をリアルタイムで反映
+    const value = MIN + index;
+    if (value !== selected) {
+      selected = value;
+      output.value = `Lv${value}`;
+      hidden.value = String(value);
+      wheel.setAttribute('aria-valuenow', value);
+      wheel.setAttribute('aria-valuetext', `Lv${value}`);
+      hidden.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  }
+
+  wheel.addEventListener('scroll', () => {
+    if (!frame) {
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        render();
+      });
+    }
+  }, { passive: true });
+
+  function goTo(index, smooth = true) {
+    wheel.scrollTo({
+      top: clamp(index, 0, maxIndex) * ROW,
+      behavior: smooth ? 'smooth' : 'auto'
+    });
+  }
+
+  // タッチスワイプ・ホイールはブラウザ標準のスクロールを使用
+  // PCのマウスドラッグだけPointer Eventsで補う
+  wheel.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'mouse' || e.button !== 0 || drag) return;
+    const item = e.target.closest('.item');
+    drag = {
+      id: e.pointerId,
+      y: e.clientY,
+      top: wheel.scrollTop,
+      index: item ? Number(item.dataset.index) : null,
+      moved: false
+    };
+    wheel.focus({ preventScroll: true });
+    wheel.setPointerCapture(e.pointerId);
+  });
+
+  wheel.addEventListener('pointermove', e => {
+    if (!drag || drag.id !== e.pointerId) return;
+    const dy = e.clientY - drag.y;
+    if (!drag.moved && Math.abs(dy) < 4) return;
+    if (!drag.moved) {
+      drag.moved = true;
+      wheel.classList.add('dragging');
+    }
+    wheel.scrollTop = drag.top - dy;
+  });
+
+  function finishDrag(e, cancelled = false) {
+    if (!drag || drag.id !== e.pointerId) return;
+    const previous = drag;
+    const index = nearestIndex();
+    drag = null;
+    wheel.classList.remove('dragging');
+    if (wheel.hasPointerCapture(e.pointerId)) {
+      wheel.releasePointerCapture(e.pointerId);
+    }
+    if (previous.moved) goTo(index);
+    else if (!cancelled && previous.index !== null) goTo(previous.index);
+  }
+  wheel.addEventListener('pointerup', e => finishDrag(e));
+  wheel.addEventListener('pointercancel', e => finishDrag(e, true));
+  wheel.addEventListener('lostpointercapture', e => finishDrag(e, true));
+
+  // タップでも選択できる（マウスクリックは上のpointerupで処理）
+  wheel.addEventListener('click', e => {
+    if (e.pointerType === 'mouse') return;
+    const item = e.target.closest('.item');
+    if (item) goTo(Number(item.dataset.index));
+  });
+
+  // キーボード操作にも対応
+  wheel.addEventListener('keydown', e => {
+    const index = nearestIndex();
+    const targets = {
+      ArrowUp: index - 1, ArrowDown: index + 1,
+      PageUp: index - 5, PageDown: index + 5,
+      Home: 0, End: maxIndex
+    };
+    if (!Object.prototype.hasOwnProperty.call(targets, e.key)) return;
+    e.preventDefault();
+    goTo(targets[e.key], false);
+  });
+
+  goTo(INITIAL - MIN, false);
+  render();
+
+  // 他の処理から数値として取得する場合：getSelectedLevel()
+  function getSelectedLevel() {
+    return Number(hidden.value);
+  }
+</script>
+</body>
+</html>
