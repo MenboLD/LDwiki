@@ -302,3 +302,39 @@ html,body{touch-action:pan-x pan-y}
 .resource-invitation-dialog .resource-dialog-confirm{margin-top:12px}
 @media(max-width:370px){.change-unit-button>span,.change-unit-button>strong,.unit-list-shortcut{font-size:9px}}
 @media(prefers-reduced-motion:reduce){.change-unit-button::before,.change-unit-button::after{animation:none!important;display:none}.change-unit-button{transition:background-color .15s ease,box-shadow .15s ease}.change-unit-button:hover,.change-unit-button:focus-visible{background:#244f83;box-shadow:inset 0 2px 4px #0b2443}}
+
+/* Match resource conversion tables and editable case summaries. */
+.resource-invitation-rates-open{display:block;width:calc(100% - 20px);min-height:35px;margin:10px 10px 4px;padding:5px 8px;border:1px solid #244d7b;background:#eaf1fa;color:#173c68;font:inherit;font-size:11px;font-weight:800;cursor:pointer}
+.resource-invitation-rates-dialog,.resource-case-confirm-dialog,.resource-case-editor-dialog{width:min(94vw,620px);max-width:none;max-height:min(88dvh,760px);overflow:auto;padding:0;border:1px solid var(--line);background:#fff;color:var(--ink);box-shadow:0 16px 50px #12233a38}
+.resource-invitation-rates-dialog::backdrop,.resource-case-confirm-dialog::backdrop,.resource-case-editor-dialog::backdrop{background:#111d2f80}
+.invitation-rates-scroll{overflow:auto;margin:7px 10px 12px;border:1px solid #dfe5ec;-webkit-overflow-scrolling:touch}
+.invitation-rates-table{width:100%;min-width:410px;border-collapse:collapse;font-size:10px;font-variant-numeric:tabular-nums}
+.invitation-rates-table caption{padding:6px;text-align:left;color:#26476c;font-size:11px;font-weight:800;background:#f2f5f9}
+.invitation-rates-table th,.invitation-rates-table td{padding:6px 7px;border-bottom:1px solid #e3e8ee;text-align:right;white-space:nowrap}
+.invitation-rates-table th{background:#f8fafc;color:#56667b;font-weight:750}
+.invitation-rates-table td{font-variant-numeric:tabular-nums}
+.resource-case-actions>div>button[id$="-edit"]{grid-column:1/-1}
+.resource-case-confirm-note,.resource-case-editor-help{margin:8px 10px;color:#5c6e85;font-size:11px;line-height:1.45}
+.resource-case-confirm-content,.resource-case-editor-list{display:grid;gap:7px;padding:0 10px 10px;max-height:58dvh;overflow:auto}
+.resource-case-confirm-section,.resource-case-part{min-width:0;padding:8px;border:1px solid #dce4ed;background:#f8fafc}
+.resource-case-confirm-section h3{margin:0 0 6px;color:#415a78;font-size:11px}
+.resource-case-amounts{display:flex;flex-wrap:wrap;gap:5px}
+.resource-case-amount{display:inline-flex;align-items:center;gap:3px;min-width:0;padding:3px 5px;border:1px solid #d6e0ea;background:#fff;color:#243b58;font-size:10px;font-variant-numeric:tabular-nums}
+.resource-case-amount strong{font-weight:800}
+.resource-case-empty{margin:0;color:#76849a;font-size:10px}
+.resource-case-confirm-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:0 10px 12px}
+.resource-case-confirm-actions button{min-height:38px;border:1px solid #c3cfdd;background:#f4f6f9;color:#344760;font:inherit;font-size:11px;font-weight:750}
+.resource-case-confirm-actions button:last-child{border-color:#214b79;background:#315d91;color:#fff}
+.resource-case-part-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.resource-case-part-heading strong{color:#21476f;font-size:11px}
+.resource-case-part-heading button,.cost-case-card-heading button{width:27px;height:27px;padding:0;border:1px solid #d6a6aa;background:#fff4f4;color:#b42332;font:inherit;font-size:18px;font-weight:700;line-height:1;cursor:pointer}
+.resource-case-part>p{margin:3px 0 7px;color:#718097;font-size:9px;line-height:1.35}
+.cost-case-breakdown{display:grid;gap:5px;margin-top:10px;padding-top:8px;border-top:1px solid #dce4ed}
+.cost-case-breakdown>h3{margin:0;color:#43566e;font-size:10px}
+.cost-case-card{min-width:0;padding:6px;border:1px solid #dce4ed;background:#fff}
+.cost-case-card-heading{display:flex;align-items:center;justify-content:space-between;gap:5px}
+.cost-case-card-heading strong{color:#24476e;font-size:10px}
+.cost-case-card>p{margin:2px 0 5px;color:#718097;font-size:9px}
+.cost-case-card .cost-resource-list{min-height:0}
+.cost-case-empty{color:#748196;font-size:9px}
+@media(max-width:390px){.resource-case-actions>div{gap:3px;padding:3px}.resource-case-actions button{font-size:8px}.resource-case-actions>div>button[id$="-edit"]{font-size:9px}.invitation-rates-table{font-size:9px}.resource-case-confirm-content,.resource-case-editor-list{max-height:55dvh}}
