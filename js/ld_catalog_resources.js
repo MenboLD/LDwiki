@@ -5,6 +5,8 @@ const BOX_IDS = new Set(['192','193','194','196','198']);
 const PRECISIONS = ['integer','2','4'];
 const PRECISION_LABELS = { integer:'整数', '2':'コンマ２', '4':'コンマ４' };
 const MODE_LABELS = {1:'ノーマル',2:'ハード',3:'地獄',4:'神',5:'太初',6:'侵攻'};
+const DEFAULT_COLUMN_ORDER = ['10','11','103','101','102','201','104','116','140','107','113','141','192','193','194','196','198','8000_0','8000_1','8000_2','8000_3'];
+const DEFAULT_PRECISION = {'10':'integer','11':'integer','103':'integer','101':'integer','102':'integer','201':'2','104':'2','116':'2','140':'2','107':'2','113':'2','141':'2','192':'2','193':'2','194':'2','196':'2','198':'2','8000_0':'2','8000_1':'2','8000_2':'2','8000_3':'4'};
 const INVITATION_BUDGETS = [3000,10000,30000,100000];
 const INVITATION_LEVELS = ['expected','50','75','90','95','99'];
 // Gold, diamonds, and mythic stones per invitation ticket. Mythic-unit conversion
@@ -85,7 +87,7 @@ function expectedRouletteMultiplier(data) {
   return entries.reduce((sum, row) => sum + Number(row[0]) * Number(row[1]), 0) / weight;
 }
 
-export function createResourcePage({ store, data, view, compareView, dayButton, tripleButton, boxButton, rouletteButton, hunterButton, modeButtons, tableHead, tableBody, tableStatus, columnsOpen, columnsDialog, columnsClose, columnsList, daysDialog, daysOpen, daysClose, daysDisplay, daysKeypad, daysConfirm, invitationSettingsOpen, invitationDialog, invitationClose, invitationBudgetChoices, invitationEvaluationChoices, summaryList, summaryNote, boxOpenButton, invitationUseButton, caseAApply, caseAAdd, caseBApply, caseBAdd, compareButton, compareBack, compareStatus, compareBody }) {
+export function createResourcePage({ store, data, view, compareView, dayButton, tripleButton, boxButton, rouletteButton, hunterButton, modeButtons, tableHead, tableBody, tableStatus, columnsOpen, columnsDialog, columnsClose, columnsList, columnsReset, daysDialog, daysOpen, daysClose, daysDisplay, daysKeypad, daysConfirm, invitationSettingsOpen, invitationDialog, invitationClose, invitationBudgetChoices, invitationEvaluationChoices, summaryList, summaryNote, boxOpenButton, invitationUseButton, caseAApply, caseAAdd, caseBApply, caseBAdd, compareButton, compareBack, compareStatus, compareBody }) {
   const state = initialState(data.resources);
   const resourceMap = new Map(data.resources.map((resource) => [resource.id, resource]));
   const modeMap = new Map(data.modes.map((mode) => [Number(mode.id), mode]));
@@ -232,7 +234,11 @@ export function createResourcePage({ store, data, view, compareView, dayButton, 
       choice.innerHTML=`<label><input type="radio" name="resource-match-choice" value="${match}" ${match===state.selectedMatch?'checked':''}><span>${match}</span></label>`;
       row.append(choice);
       for (const resource of columns) {
-        const cell=document.createElement('td'); cell.textContent=formatAmount(totals[resource.id]||0,resource.id); row.append(cell);
+        const cell=document.createElement('td');
+        const formatted=formatAmount(totals[resource.id]||0,resource.id);
+        const decimalAt=formatted.lastIndexOf('.');
+        cell.innerHTML=decimalAt<0?escapeHtml(formatted):`${escapeHtml(formatted.slice(0,decimalAt))}<small class="resource-decimals">${escapeHtml(formatted.slice(decimalAt))}</small>`;
+        row.append(cell);
       }
       rows.push(row);
     }
@@ -271,7 +277,10 @@ export function createResourcePage({ store, data, view, compareView, dayButton, 
         item.className = 'resource-total-item';
         item.title = resource.name;
         item.setAttribute('aria-label', `${resource.name}: ${formatAmount(amount,id)}`);
-        item.innerHTML = `${iconHtml(resource,'resource-summary-icon')}<strong class="${consumedAmount?'is-consumed':''}">${formatAmount(amount,id)}</strong>`;
+        const formatted=formatAmount(amount,id);
+        const decimalAt=formatted.lastIndexOf('.');
+        const amountHtml=decimalAt<0?escapeHtml(formatted):`${escapeHtml(formatted.slice(0,decimalAt))}<small class="resource-total-decimals">${escapeHtml(formatted.slice(decimalAt))}</small>`;
+        item.innerHTML = `${iconHtml(resource,'resource-summary-icon')}<strong class="${consumedAmount?'is-consumed':''}">${amountHtml}</strong>`;
         if (consumedAmount) item.classList.add('is-consumed');
         return item;
       }).filter(Boolean);
@@ -331,15 +340,23 @@ export function createResourcePage({ store, data, view, compareView, dayButton, 
 
   function renderColumnSettings() {
     const columns=allColumnOrder();
+    const boxPositions=columns.map((resource,index)=>BOX_IDS.has(resource.id)?index:-1).filter((index)=>index>=0);
+    const firstBox=boxPositions[0]??-1;
+    const lastBox=boxPositions[boxPositions.length-1]??-1;
     columnsList.replaceChildren(...columns.map((resource,index)=>{
       const row=document.createElement('div'); row.className='resource-column-setting'; row.dataset.resourceId=resource.id;
-      row.innerHTML=`<label><input type="checkbox" ${state.visible[resource.id]?'checked':''}><span>${iconHtml(resource,'resource-setting-icon')}<span>${escapeHtml(resource.name)}</span></span></label><div class="resource-column-actions"><button type="button" data-move="up" aria-label="${escapeHtml(resource.name)}を左へ" ${index===0?'disabled':''}>←</button><button type="button" data-move="down" aria-label="${escapeHtml(resource.name)}を右へ" ${index===columns.length-1?'disabled':''}>→</button><button type="button" data-precision>${PRECISION_LABELS[state.precision[resource.id]]}</button></div>`;
+      const box=BOX_IDS.has(resource.id);
+      const upDisabled=box?!columns.slice(0,firstBox).some((item)=>!BOX_IDS.has(item.id)):index===0;
+      const downDisabled=box?!columns.slice(lastBox+1).some((item)=>!BOX_IDS.has(item.id)):index===columns.length-1;
+      row.innerHTML=`<label><input type="checkbox" ${state.visible[resource.id]?'checked':''}><span>${iconHtml(resource,'resource-setting-icon')}<span>${escapeHtml(resource.name)}</span></span></label><div class="resource-column-actions"><button type="button" data-move="up" aria-label="${escapeHtml(resource.name)}を左へ" ${upDisabled?'disabled':''}>←</button><button type="button" data-move="down" aria-label="${escapeHtml(resource.name)}を右へ" ${downDisabled?'disabled':''}>→</button><button type="button" data-precision>${PRECISION_LABELS[state.precision[resource.id]]}</button></div>`;
       return row;
     }));
   }
 
   function renderDayDraft() {
-    daysDisplay.textContent=dayDraft||'0';
+    const hasValue=Number(dayDraft)>0;
+    daysDisplay.textContent=hasValue?`${Number(dayDraft)}日分`:'日数を入力してください';
+    daysDisplay.classList.toggle('is-empty',!hasValue);
     daysConfirm.disabled=!(Number(dayDraft)>0);
   }
 
@@ -348,7 +365,7 @@ export function createResourcePage({ store, data, view, compareView, dayButton, 
     const row=event.target.closest('tr[data-match]'); if(!row) return;
     state.selectedMatch=Number(row.dataset.match); persist(); render();
   });
-  const openDays=()=>{dayDraft=String(state.days);renderDayDraft();daysDialog.showModal();};
+  const openDays=()=>{dayDraft='';renderDayDraft();daysDialog.showModal();};
   dayButton.addEventListener('click',openDays);
   if(daysOpen!==dayButton) daysOpen.addEventListener('click',openDays);
   daysClose.addEventListener('click',()=>daysDialog.close());
@@ -378,6 +395,13 @@ export function createResourcePage({ store, data, view, compareView, dayButton, 
   [[tripleButton,'triple'],[boxButton,'boxesAvailable'],[rouletteButton,'rouletteAvailable'],[hunterButton,'hunterDouble'],[boxOpenButton,'applyBoxOpen'],[invitationUseButton,'applyInvitations']].forEach(([button,key])=>button.addEventListener('click',()=>{state[key]=!state[key];persist();render();}));
   columnsOpen.addEventListener('click',()=>{renderColumnSettings();columnsDialog.showModal();});
   columnsClose.addEventListener('click',()=>columnsDialog.close());
+  columnsReset.addEventListener('click',()=>{
+    const ids=data.resources.map((resource)=>resource.id);
+    state.columnOrder=[...DEFAULT_COLUMN_ORDER.filter((id)=>ids.includes(id)),...ids.filter((id)=>!DEFAULT_COLUMN_ORDER.includes(id))];
+    state.visible=Object.fromEntries(ids.map((id)=>[id,true]));
+    state.precision=Object.fromEntries(ids.map((id)=>[id,DEFAULT_PRECISION[id]||'integer']));
+    persist(); render(); renderColumnSettings();
+  });
   columnsList.addEventListener('change',(event)=>{
     const checkbox=event.target.closest('input[type="checkbox"]'); if(!checkbox) return;
     const row=checkbox.closest('[data-resource-id]'); state.visible[row.dataset.resourceId]=checkbox.checked; persist(); render(); renderColumnSettings();
@@ -386,9 +410,21 @@ export function createResourcePage({ store, data, view, compareView, dayButton, 
     const row=event.target.closest('[data-resource-id]'); if(!row) return;
     const id=row.dataset.resourceId, currentOrder=allColumnOrder().map((resource)=>resource.id), index=currentOrder.indexOf(id);
     if(event.target.closest('[data-precision]')) {
-      const at=PRECISIONS.indexOf(state.precision[id]); state.precision[id]=PRECISIONS[(at+1)%PRECISIONS.length]; persist(); render(); renderColumnSettings(); return;
+      const next=PRECISIONS[(PRECISIONS.indexOf(state.precision[id])+1)%PRECISIONS.length];
+      if(BOX_IDS.has(id)) BOX_IDS.forEach((boxId)=>{state.precision[boxId]=next;}); else state.precision[id]=next;
+      persist(); render(); renderColumnSettings(); return;
     }
     const move=event.target.closest('[data-move]')?.dataset.move; if(!move) return;
+    if(BOX_IDS.has(id)) {
+      const fullOrder=[...state.columnOrder];
+      const group=fullOrder.filter((item)=>BOX_IDS.has(item));
+      const others=fullOrder.filter((item)=>!BOX_IDS.has(item));
+      const firstGroupIndex=fullOrder.findIndex((item)=>BOX_IDS.has(item));
+      const before=fullOrder.slice(0,firstGroupIndex).filter((item)=>!BOX_IDS.has(item)).length;
+      const target=Math.max(0,Math.min(others.length,before+(move==='up'?-1:1)));
+      state.columnOrder=[...others.slice(0,target),...group,...others.slice(target)];
+      persist(); render(); renderColumnSettings(); return;
+    }
     const next=move==='up'?index-1:index+1; if(next<0||next>=currentOrder.length) return;
     const a=state.columnOrder.indexOf(currentOrder[index]), b=state.columnOrder.indexOf(currentOrder[next]);
     [state.columnOrder[a],state.columnOrder[b]]=[state.columnOrder[b],state.columnOrder[a]];

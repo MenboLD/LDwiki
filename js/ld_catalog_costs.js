@@ -388,7 +388,7 @@ export function createCostPage({ store, view, modeButtons, rankButtons, listPane
 
       function restoreRows() {
         rows.forEach((row) => {
-          row.classList.remove('is-range-start', 'is-range-total');
+          row.classList.remove('is-range-start', 'is-range-intermediate', 'is-range-total');
           row.querySelector('.cost-range-label').innerHTML = row._costOriginalLabel;
           [...row.querySelectorAll('td')].forEach((cell, index) => {
             cell.classList.remove('is-range-muted', 'is-range-total');
@@ -433,6 +433,12 @@ export function createCostPage({ store, view, modeButtons, rankButtons, listPane
           const to = Number(row.dataset.levelTo);
           return to > from && from >= low && to <= high;
         });
+        includedRows.forEach((row)=>{
+          if(row===lowRow||row===highRow) return;
+          row.classList.add('is-range-intermediate');
+          row.querySelector('.cost-range-label').textContent='↓';
+          row.querySelectorAll('td').forEach((cell)=>cell.classList.add('is-range-muted'));
+        });
         highRow.querySelectorAll('.cost-range-value').forEach((cell, cellIndex) => {
           const resourceId = cell.dataset.resourceId;
           const total = includedRows.reduce((sum, row) => {
@@ -471,8 +477,9 @@ export function createCostPage({ store, view, modeButtons, rankButtons, listPane
     });
   }
 
-  function tableHtml(title, headers, rows, className = '') {
-    return `<section class="cost-data-section"><h2>${title}</h2><div class="cost-data-scroll"><table class="cost-data-table ${className}"><thead><tr>${headers.map((item) => `<th scope="col">${item}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div></section>`;
+  function tableHtml(title, headers, rows, className = '', rangeHelp = false) {
+    const heading=rangeHelp?`<div class="cost-section-heading"><h2>${title}</h2><button type="button" class="cost-range-help" data-cost-range-help aria-expanded="false" aria-label="区間合計の説明">?</button><span class="cost-range-tooltip" data-cost-range-tooltip role="tooltip" hidden>行を２箇所タップすると、その区間の合計コストを表示します。</span></div>`:`<h2>${title}</h2>`;
+    return `<section class="cost-data-section">${heading}<div class="cost-data-scroll"><table class="cost-data-table ${className}"><thead><tr>${headers.map((item) => `<th scope="col">${item}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div></section>`;
   }
 
   function renderList() {
@@ -483,16 +490,29 @@ export function createCostPage({ store, view, modeButtons, rankButtons, listPane
         const from = to - 1;
         return costRow(from, to, `Lv.${from} → ${to}`, `${costValueCell(activeRank.resourceId, amount)}${costValueCell(GOLD_ID, activeRank.gold[index])}`);
       });
-      listContent.innerHTML = tableHtml(`${activeRank.name}のアップグレードコスト`, ['レベル', 'ランクコスト', 'ゴールドコスト'], rows);
+      listContent.innerHTML = tableHtml(`${activeRank.name}のアップグレードコスト`, ['レベル', 'ランクコスト', 'ゴールドコスト'], rows, '', true);
       bindRangeTables();
       return;
     }
     const baseRows = activeRank.steps.map((step) => costRow(step.from, step.from + 1, `Lv.${step.from} → ${step.from + 1}`, `${costValueCell(activeRank.resourceId, step.rankCost)}${costValueCell(GOLD_ID, step.goldCost)}<td>${formatCost(step.chance * 100)}%</td><td>+${formatCost(step.bonus * 100)}%</td>`, false));
     const estimateRows = activeRank.steps.map((step) => costRow(step.from, step.from + 1, `Lv.${step.from} → ${step.from + 1}`, `${costValueCell(activeRank.resourceId, step.expectedRank)}${costValueCell(GOLD_ID, step.expectedGold)}${costValueCell(activeRank.resourceId, step.medianRank)}${costValueCell(GOLD_ID, step.medianGold)}`));
-    listContent.innerHTML = tableHtml('突破コストの期待値・中央値', ['レベル', 'ランクコスト<br>（期待値）', 'ゴールドコスト<br>（期待値）', 'ランクコスト<br>（中央値）', 'ゴールドコスト<br>（中央値）'], estimateRows, 'cost-breakthrough-estimate')
+    listContent.innerHTML = tableHtml('突破コストの期待値・中央値', ['レベル', 'ランクコスト<br>（期待値）', 'ゴールドコスト<br>（期待値）', 'ランクコスト<br>（中央値）', 'ゴールドコスト<br>（中央値）'], estimateRows, 'cost-breakthrough-estimate', true)
       + tableHtml('突破のアップグレードコスト', ['レベル', 'ランクコスト', 'ゴールドコスト', '成功率', 'ボーナス'], baseRows, 'cost-breakthrough-base');
     bindRangeTables('.cost-breakthrough-estimate');
   }
+
+  listContent.addEventListener('click',(event)=>{
+    const clicked=event.target.closest('[data-cost-range-help]');
+    const wasOpen=clicked?.getAttribute('aria-expanded')==='true';
+    listContent.querySelectorAll('[data-cost-range-help]').forEach((button)=>{
+      button.setAttribute('aria-expanded','false');
+      button.parentElement.querySelector('[data-cost-range-tooltip]').hidden=true;
+    });
+    if(clicked&&!wasOpen){
+      clicked.setAttribute('aria-expanded','true');
+      clicked.parentElement.querySelector('[data-cost-range-tooltip]').hidden=false;
+    }
+  });
 
   function currentCalculation() {
     if (isCombinedRank()) return combinedCalculation();
