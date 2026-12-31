@@ -87,12 +87,14 @@ function expectedRouletteMultiplier(data) {
   return entries.reduce((sum, row) => sum + Number(row[0]) * Number(row[1]), 0) / weight;
 }
 
-export function createResourcePage({ store, data, view, compareView, dayButton, tripleButton, boxButton, rouletteButton, hunterButton, modeButtons, tableHead, tableBody, tableStatus, columnsOpen, columnsDialog, columnsClose, columnsList, columnsReset, daysDialog, daysOpen, daysClose, daysDisplay, daysKeypad, daysConfirm, invitationSettingsOpen, invitationDialog, invitationClose, invitationBudgetChoices, invitationEvaluationChoices, summaryList, summaryNote, boxOpenButton, invitationUseButton, caseAApply, caseAAdd, caseBApply, caseBAdd, compareButton, compareBack, compareStatus, compareBody }) {
+export function createResourcePage({ store, data, view, compareView, dayButton, tripleButton, boxButton, rouletteButton, hunterButton, modeButtons, tableHead, tableBody, tableStatus, columnsOpen, columnsDialog, columnsClose, columnsList, columnsReset, daysDialog, daysOpen, daysClose, daysDisplay, daysKeypad, daysConfirm, invitationSettingsOpen, invitationDialog, invitationClose, invitationBudgetChoices, invitationEvaluationChoices, invitationRatesOpen, invitationRatesDialog, invitationRatesClose, invitationExpectedRates, invitationRateRows, summaryList, summaryNote, boxOpenButton, invitationUseButton, caseAApply, caseAAdd, caseAEdit, caseBApply, caseBAdd, caseBEdit, caseConfirmDialog, caseConfirmTitle, caseConfirmNote, caseConfirmContent, caseConfirmClose, caseConfirmCancel, caseConfirmAccept, caseEditorDialog, caseEditorTitle, caseEditorClose, caseEditorList, compareButton, compareBack, compareStatus, compareBody }) {
   const state = initialState(data.resources);
   const resourceMap = new Map(data.resources.map((resource) => [resource.id, resource]));
   const modeMap = new Map(data.modes.map((mode) => [Number(mode.id), mode]));
   const invitePer30 = data.recruitPer30Tickets;
   let dayDraft = String(state.days);
+  let pendingCaseAction = null;
+  let editingCase = null;
 
   function persist() {
     safeWrite({
@@ -295,20 +297,27 @@ export function createResourcePage({ store, data, view, compareView, dayButton, 
 
     const mode=modeMap.get(state.modeId);
     const invitationNote=state.applyInvitations?`・招待状換算 ${state.invitationEvaluation==='expected'?'理論期待値':`${state.invitationEvaluation}％水準／${state.invitationBudget.toLocaleString('ja-JP')}枚基準`}`:'';
-    summaryNote.textContent=`${mode.name}・${state.days}日・1日${state.selectedMatch}マッチのリソース合計${state.applyBoxOpen?'・ボックス開封を反映':''}${invitationNote}`;
+    summaryNote.textContent=`${mode.name}・${state.days}日・1日${state.selectedMatch}マッチ${state.applyBoxOpen?'・ボックス開封を反映':''}${invitationNote}`;
   }
 
+  function makeCasePart() {
+    return { id:`${Date.now()}-${Math.random().toString(36).slice(2,8)}`, totals:{...effectiveTotals().totals}, modeId:state.modeId, days:state.days, match:state.selectedMatch, flags:[state.triple?'３倍':'通常',state.boxesAvailable?'箱獲得可':'箱上限済',state.rouletteAvailable?'ルーレット可':'ルーレット済',state.hunterDouble?'ハンター2倍':'ハンター通常',state.applyBoxOpen?'箱開封適用':'箱未開封',state.applyInvitations?`招待状使用適用・${state.invitationEvaluation==='expected'?'理論期待値':`${state.invitationEvaluation}％`}/${state.invitationBudget}枚基準`:'招待状未使用'].join('・') };
+  }
+  function caseParts(entry) {
+    if(Array.isArray(entry?.parts)) return entry.parts;
+    return entry?.totals? [{id:'legacy',totals:{...entry.totals},modeId:entry.modeId,days:entry.days,match:entry.match,flags:entry.flags||'既存ケース'}]:[];
+  }
+  function sumCaseParts(parts) {
+    const totals={};
+    parts.forEach((part)=>Object.entries(part.totals||{}).forEach(([id,value])=>{totals[id]=(totals[id]||0)+Number(value||0);}));
+    return totals;
+  }
   function updateCase(which, add) {
     const key=which==='A'?'caseA':'caseB';
-    const current=effectiveTotals().totals;
-    const config={modeId:state.modeId,days:state.days,match:state.selectedMatch,flags:[state.triple?'３倍':'通常',state.boxesAvailable?'箱獲得可':'箱上限済',state.rouletteAvailable?'ルーレット可':'ルーレット済',state.hunterDouble?'ハンター2倍':'ハンター通常',state.applyBoxOpen?'箱開封適用':'箱未開封',state.applyInvitations?`招待状使用適用・${state.invitationEvaluation==='expected'?'理論期待値':`${state.invitationEvaluation}％`}/${state.invitationBudget}枚基準`:'招待状未使用'].join('・')};
-    if(add && state[key]) {
-      const merged={...state[key].totals};
-      Object.entries(current).forEach(([id,value])=>{merged[id]=(merged[id]||0)+value;});
-      state[key]={...state[key],totals:merged,entries:(state[key].entries||1)+1,flags:'複数条件を加算',lastConfig:config};
-    } else {
-      state[key]={label:`ケース${which}`,totals:{...current},entries:1,...config};
-    }
+    const part=makeCasePart();
+    const parts=add&&state[key]?[...caseParts(state[key]),part]:[part];
+    const latest=parts[parts.length-1];
+    state[key]={label:`ケース${which}`,totals:sumCaseParts(parts),entries:parts.length,modeId:latest.modeId,days:latest.days,match:latest.match,flags:parts.length>1?'複数条件を加算':latest.flags,parts};
     persist(); renderCompare();
   }
 
@@ -336,6 +345,49 @@ export function createResourcePage({ store, data, view, compareView, dayButton, 
     invitationEvaluationChoices.querySelectorAll('[data-invitation-evaluation]').forEach((button)=>{
       button.setAttribute('aria-pressed',String(button.dataset.invitationEvaluation)===state.invitationEvaluation);
     });
+  }
+
+  function rateText(value) {
+    return Number(value||0).toLocaleString('ja-JP',{useGrouping:false,maximumFractionDigits:12});
+  }
+  function renderInvitationRates() {
+    const expected=['101','102','104'].map((id)=>rateText(Number(invitePer30[id]||0)/30));
+    invitationExpectedRates.innerHTML=`<tr>${expected.map((value)=>`<td>${value}</td>`).join('')}</tr>`;
+    invitationRateRows.innerHTML=Object.entries(INVITATION_VALUE_PER_TICKET).flatMap(([budget,levels])=>['50','75','90','95','99'].map((level)=>{
+      const values=levels[level].map(rateText);
+      return `<tr><th scope="row">${Number(budget).toLocaleString('ja-JP')}枚</th><td>${level}％</td>${values.map((value)=>`<td>${value}</td>`).join('')}</tr>`;
+    })).join('');
+  }
+
+  function caseTotalsMarkup(totals) {
+    const items=data.resources.filter((resource)=>Number(totals?.[resource.id]||0)>0);
+    if(!items.length) return '<span class="resource-case-empty">リソースなし</span>';
+    return `<div class="resource-case-amounts">${items.map((resource)=>`<span class="resource-case-amount" title="${escapeHtml(resource.name)}" aria-label="${escapeHtml(resource.name)}：${formatAmount(totals[resource.id],resource.id)}">${iconHtml(resource,'resource-summary-icon')}<strong>${formatAmount(totals[resource.id],resource.id)}</strong></span>`).join('')}</div>`;
+  }
+  function openCaseConfirmation(which, add) {
+    const key=which==='A'?'caseA':'caseB';
+    const incoming=effectiveTotals().totals;
+    const current=state[key];
+    pendingCaseAction={which,add,incoming};
+    caseConfirmTitle.textContent=`ケース${which}に${add?'加算':'適用'}`;
+    caseConfirmNote.textContent=add?`以下のリソースをケース${which}へ加算します。内容を確認してください。`:`以下の内容でケース${which}を置き換えます。内容を確認してください。`;
+    let html=`<section class="resource-case-confirm-section"><h3>今回${add?'加算':'適用'}するリソース量</h3>${caseTotalsMarkup(incoming)}</section>`;
+    if(add&&current) html+=`<section class="resource-case-confirm-section"><h3>加算後のケース${which}合計</h3>${caseTotalsMarkup(sumCaseParts([...caseParts(current),{totals:incoming}]))}</section>`;
+    caseConfirmContent.innerHTML=html;
+    caseConfirmAccept.textContent=add?'加算する':'適用する';
+    caseConfirmDialog.showModal();
+  }
+  function renderCaseEditor() {
+    if(!editingCase) return;
+    const key=editingCase==='A'?'caseA':'caseB';
+    const parts=caseParts(state[key]);
+    caseEditorTitle.textContent=`ケース${editingCase}を編集`;
+    if(!parts.length){caseEditorList.innerHTML='<p class="resource-case-empty">このケースに登録されたリソースはありません。</p>';return;}
+    caseEditorList.innerHTML=[...parts].reverse().map((part,displayIndex)=>{
+      const partIndex=parts.length-1-displayIndex;
+      const description=part.modeId?`${MODE_LABELS[part.modeId]||''}・${Number(part.days)||0}日・1日${Number(part.match)||0}マッチ`:'既存の合計';
+      return `<article class="resource-case-part"><div class="resource-case-part-heading"><strong>追加 ${partIndex+1}</strong><button type="button" data-remove-case-part="${partIndex}" aria-label="追加 ${partIndex+1} のリソース合計を削除">×</button></div><p>${escapeHtml(description)}${part.flags?`・${escapeHtml(part.flags)}`:''}</p>${caseTotalsMarkup(part.totals)}</article>`;
+    }).join('');
   }
 
   function renderColumnSettings() {
@@ -392,6 +444,32 @@ export function createResourcePage({ store, data, view, compareView, dayButton, 
     const button=event.target.closest('[data-invitation-evaluation]'); if(!button) return;
     state.invitationEvaluation=button.dataset.invitationEvaluation; persist(); render(); renderInvitationChoices();
   });
+  invitationRatesOpen.addEventListener('click',()=>{renderInvitationRates();invitationRatesDialog.showModal();});
+  invitationRatesClose.addEventListener('click',()=>invitationRatesDialog.close());
+  caseAApply.addEventListener('click',()=>openCaseConfirmation('A',false));
+  caseAAdd.addEventListener('click',()=>openCaseConfirmation('A',true));
+  caseBApply.addEventListener('click',()=>openCaseConfirmation('B',false));
+  caseBAdd.addEventListener('click',()=>openCaseConfirmation('B',true));
+  caseAEdit.addEventListener('click',()=>{editingCase='A';renderCaseEditor();caseEditorDialog.showModal();});
+  caseBEdit.addEventListener('click',()=>{editingCase='B';renderCaseEditor();caseEditorDialog.showModal();});
+  caseConfirmClose.addEventListener('click',()=>caseConfirmDialog.close());
+  caseConfirmCancel.addEventListener('click',()=>caseConfirmDialog.close());
+  caseConfirmAccept.addEventListener('click',()=>{
+    if(pendingCaseAction) updateCase(pendingCaseAction.which,pendingCaseAction.add);
+    pendingCaseAction=null; caseConfirmDialog.close();
+  });
+  caseEditorClose.addEventListener('click',()=>caseEditorDialog.close());
+  caseEditorList.addEventListener('click',(event)=>{
+    const button=event.target.closest('[data-remove-case-part]'); if(!button||!editingCase) return;
+    const key=editingCase==='A'?'caseA':'caseB';
+    const parts=caseParts(state[key]).filter((_,index)=>index!==Number(button.dataset.removeCasePart));
+    if(!parts.length) state[key]=null;
+    else {
+      const latest=parts[parts.length-1];
+      state[key]={label:`ケース${editingCase}`,totals:sumCaseParts(parts),entries:parts.length,modeId:latest.modeId,days:latest.days,match:latest.match,flags:parts.length>1?'複数条件を加算':latest.flags,parts};
+    }
+    persist();renderCompare();renderCaseEditor();
+  });
   [[tripleButton,'triple'],[boxButton,'boxesAvailable'],[rouletteButton,'rouletteAvailable'],[hunterButton,'hunterDouble'],[boxOpenButton,'applyBoxOpen'],[invitationUseButton,'applyInvitations']].forEach(([button,key])=>button.addEventListener('click',()=>{state[key]=!state[key];persist();render();}));
   columnsOpen.addEventListener('click',()=>{renderColumnSettings();columnsDialog.showModal();});
   columnsClose.addEventListener('click',()=>columnsDialog.close());
@@ -430,10 +508,6 @@ export function createResourcePage({ store, data, view, compareView, dayButton, 
     [state.columnOrder[a],state.columnOrder[b]]=[state.columnOrder[b],state.columnOrder[a]];
     persist(); render(); renderColumnSettings();
   });
-  caseAApply.addEventListener('click',()=>updateCase('A',false));
-  caseAAdd.addEventListener('click',()=>updateCase('A',true));
-  caseBApply.addEventListener('click',()=>updateCase('B',false));
-  caseBAdd.addEventListener('click',()=>updateCase('B',true));
   compareButton.addEventListener('click',()=>{renderCompare();store.set('view','resourceCompare');});
   compareBack.addEventListener('click',()=>store.set('view','resourceInfo'));
   store.subscribe('view',(next)=>{view.hidden=next!=='resourceInfo';compareView.hidden=next!=='resourceCompare';if(next==='resourceCompare')renderCompare();});

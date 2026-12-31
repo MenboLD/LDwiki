@@ -12,7 +12,7 @@ let costMedianWorker = null;
 let nextMedianJobId = 1;
 
 function readState() {
-  const initial = { mode: 'list', rankId: 'mythical', currentLevel: 6, targetLevel: 12, breakthroughStatistic: 'expected', totals: EMPTY_TOTALS(), deterministicMedian: {}, stochasticSteps: [], history: [] };
+  const initial = { mode: 'list', rankId: 'mythical', currentLevel: 6, targetLevel: 12, breakthroughStatistic: 'expected', totals: EMPTY_TOTALS(), deterministicMedian: {}, stochasticSteps: [], costCases: [], history: [] };
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
     if (!saved || typeof saved !== 'object') return initial;
@@ -25,6 +25,10 @@ function readState() {
     state.totals.median ||= {};
     state.deterministicMedian ||= {};
     if (!Array.isArray(state.stochasticSteps)) state.stochasticSteps = [];
+    if (!Array.isArray(state.costCases)) {
+      const hasLegacyCost=Object.values(state.totals.expected||{}).some((value)=>Number(value)>0)||Object.values(state.deterministicMedian||{}).some((value)=>Number(value)>0)||state.stochasticSteps.length>0;
+      state.costCases=hasLegacyCost?[{id:'legacy',label:'既存の追加分',expected:{...state.totals.expected},deterministicMedian:{...state.deterministicMedian},steps:[...state.stochasticSteps]}]:[];
+    }
     if (!Array.isArray(state.history)) state.history = [];
     return state;
   } catch {
@@ -633,6 +637,12 @@ export function createCostPage({ store, view, modeButtons, rankButtons, listPane
       : '選択したレベル間の各段階コストを合算しています。';
   }
 
+  function costCaseBreakdownMarkup() {
+    if(state.costCases.length<2) return '';
+    const cards=state.costCases.map((costCase,index)=>`<article class="cost-case-card"><div class="cost-case-card-heading"><strong>ケース ${index+1}</strong><button type="button" data-remove-cost-case="${index}" aria-label="ケース ${index+1} を削除">×</button></div><p>${costCase.label||'追加したコスト'}${costCase.statistic==='median'?'（中央値）':'（期待値）'}</p><div class="cost-resource-list">${costItemsHtml(costCase.expected||{})||'<span class="cost-case-empty">コストなし</span>'}</div></article>`).join('');
+    return `<div class="cost-case-breakdown"><h3>追加したコストの内訳</h3>${cards}</div>`;
+  }
+
   function renderAccumulated() {
     const renderId = ++accumulatedRenderId;
     const hasBreakthrough = state.stochasticSteps.length > 0;
@@ -645,21 +655,36 @@ export function createCostPage({ store, view, modeButtons, rankButtons, listPane
       requestBreakthroughMedian(state.stochasticSteps, 'accumulated', (computed) => {
         if (renderId !== accumulatedRenderId) return;
         if (!computed) {
-          accumulated.innerHTML = `${heading}<p class="cost-median-pending is-error">累積中央値を計算できませんでした。</p>`;
+          accumulated.innerHTML = `${heading}<p class="cost-median-pending is-error">累積中央値を計算できませんでした。</p>${costCaseBreakdownMarkup()}`;
           return;
         }
         const values = { ...state.deterministicMedian };
         values['140'] = (values['140'] || 0) + computed.rankCost;
         values[GOLD_ID] = (values[GOLD_ID] || 0) + computed.goldCost;
-        accumulated.innerHTML = `${heading}<div class="cost-resource-list">${costItemsHtml(values)}</div>`;
+        accumulated.innerHTML = `${heading}<div class="cost-resource-list">${costItemsHtml(values)}</div>${costCaseBreakdownMarkup()}`;
       });
     } else {
-      accumulated.innerHTML = `${heading}<div class="cost-resource-list">${costItemsHtml(state.totals.expected)}</div>`;
+      accumulated.innerHTML = `${heading}<div class="cost-resource-list">${costItemsHtml(state.totals.expected)}</div>${costCaseBreakdownMarkup()}`;
     }
     undoButton.disabled = state.history.length === 0;
   }
 
   calcPanel.addEventListener('click', (event) => {
+    const removeCase=event.target.closest('[data-remove-cost-case]');
+    if(removeCase){
+      const index=Number(removeCase.dataset.removeCostCase);
+      if(!Number.isInteger(index)||!state.costCases[index]) return;
+      state.history.push(JSON.parse(JSON.stringify({totals:state.totals,deterministicMedian:state.deterministicMedian,stochasticSteps:state.stochasticSteps,costCases:state.costCases})));
+      if(state.history.length>100) state.history.shift();
+      state.costCases.splice(index,1);
+      state.totals=EMPTY_TOTALS(); state.deterministicMedian={}; state.stochasticSteps=[];
+      for(const costCase of state.costCases){
+        for(const [id,value] of Object.entries(costCase.expected||{})) state.totals.expected[id]=(state.totals.expected[id]||0)+Number(value||0);
+        for(const [id,value] of Object.entries(costCase.deterministicMedian||{})) state.deterministicMedian[id]=(state.deterministicMedian[id]||0)+Number(value||0);
+        state.stochasticSteps.push(...(costCase.steps||[]));
+      }
+      persist(); renderAccumulated(); return;
+    }
     if (!event.target.closest('[data-breakthrough-stat-toggle]')) return;
     state.breakthroughStatistic = state.breakthroughStatistic === 'expected' ? 'median' : 'expected';
     persist();
@@ -700,21 +725,24 @@ export function createCostPage({ store, view, modeButtons, rankButtons, listPane
   }));
   addButton.addEventListener('click', () => {
     const result = currentCalculation();
-    state.history.push(JSON.parse(JSON.stringify({ totals: state.totals, deterministicMedian: state.deterministicMedian, stochasticSteps: state.stochasticSteps })));
+    state.history.push(JSON.parse(JSON.stringify({ totals: state.totals, deterministicMedian: state.deterministicMedian, stochasticSteps: state.stochasticSteps, costCases: state.costCases })));
     if (state.history.length > 100) state.history.shift();
     for (const [id, value] of Object.entries(result.expected)) state.totals.expected[id] = (state.totals.expected[id] || 0) + value;
     if (result.steps?.length) state.stochasticSteps.push(...result.steps);
     for (const [id, value] of Object.entries(result.deterministicMedian || result.median)) {
       state.deterministicMedian[id] = (state.deterministicMedian[id] || 0) + value;
     }
+    const levelCaption=(value)=>isCombinedRank()?(combinedOptions().find((item)=>item.key===String(value))?.label||String(value)):`${rank().name} Lv.${value}`;
+    state.costCases.push({id:`${Date.now()}-${Math.random().toString(36).slice(2,8)}`,label:`${levelCaption(state.currentLevel)} → ${levelCaption(state.targetLevel)}`,statistic:state.breakthroughStatistic,expected:{...result.expected},deterministicMedian:{...(result.deterministicMedian||result.median)},steps:JSON.parse(JSON.stringify(result.steps||[]))});
     persist(); renderAccumulated();
   });
   resetButton.addEventListener('click', () => {
-    state.history.push(JSON.parse(JSON.stringify({ totals: state.totals, deterministicMedian: state.deterministicMedian, stochasticSteps: state.stochasticSteps })));
+    state.history.push(JSON.parse(JSON.stringify({ totals: state.totals, deterministicMedian: state.deterministicMedian, stochasticSteps: state.stochasticSteps, costCases: state.costCases })));
     if (state.history.length > 100) state.history.shift();
     state.totals = EMPTY_TOTALS();
     state.deterministicMedian = {};
     state.stochasticSteps = [];
+    state.costCases = [];
     persist(); renderAccumulated();
   });
   undoButton.addEventListener('click', () => {
@@ -723,6 +751,11 @@ export function createCostPage({ store, view, modeButtons, rankButtons, listPane
     state.totals = previous.totals || EMPTY_TOTALS();
     state.deterministicMedian = previous.deterministicMedian || {};
     state.stochasticSteps = previous.stochasticSteps || [];
+    if(Array.isArray(previous.costCases)) state.costCases=previous.costCases;
+    else {
+      const hasLegacy=Object.values(state.totals.expected||{}).some((value)=>Number(value)>0)||Object.values(state.deterministicMedian).some((value)=>Number(value)>0)||state.stochasticSteps.length>0;
+      state.costCases=hasLegacy?[{id:'legacy',label:'既存の追加分',expected:{...state.totals.expected},deterministicMedian:{...state.deterministicMedian},steps:[...state.stochasticSteps]}]:[];
+    }
     persist(); renderAccumulated();
   });
   store.subscribe('view', (nextView) => {
