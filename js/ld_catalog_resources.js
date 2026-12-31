@@ -5,6 +5,32 @@ const BOX_IDS = new Set(['192','193','194','196','198']);
 const PRECISIONS = ['integer','2','4'];
 const PRECISION_LABELS = { integer:'整数', '2':'コンマ２', '4':'コンマ４' };
 const MODE_LABELS = {1:'ノーマル',2:'ハード',3:'地獄',4:'神',5:'太初',6:'侵攻'};
+const INVITATION_BUDGETS = [3000,10000,30000,100000];
+const INVITATION_LEVELS = ['expected','50','75','90','95','99'];
+// Gold, diamonds, and mythic stones per invitation ticket. Mythic-unit conversion
+// is already included in the workbook's mythic-stone column.
+const INVITATION_VALUE_PER_TICKET = {
+  3000: {
+    '50': [8.533333333333333,0.28,0.019333333333333334],
+    '75': [7.8,0.25,0.014333333333333333],
+    '90': [7.133333333333334,0.22333333333333333,0.005666666666666667],
+    '95': [6.733333333333333,0.20666666666666667,0.004666666666666667],
+    '99': [6,0.18,0.0033333333333333335],
+  },
+  10000: {
+    '50': [8.58,0.282,0.0218], '75': [8.16,0.265,0.0174],
+    '90': [7.76,0.25,0.0137], '95': [7.54,0.241,0.0115], '99': [7.14,0.225,0.0082],
+  },
+  30000: {
+    '50': [8.6,0.283,0.022266666666666667], '75': [8.346666666666666,0.273,0.019533333333333333],
+    '90': [8.126666666666667,0.264,0.017233333333333334], '95': [7.993333333333333,0.25866666666666666,0.015933333333333334],
+    '99': [7.746666666666667,0.249,0.0136],
+  },
+  100000: {
+    '50': [8.602,0.283,0.02237], '75': [8.464,0.2775,0.02087],
+    '90': [8.34,0.2726,0.01956], '95': [8.266,0.2696,0.01879], '99': [8.13,0.2642,0.01739],
+  },
+};
 
 function safeRead() {
   try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); }
@@ -33,6 +59,8 @@ function initialState(resources) {
     columnOrder, visible, precision,
     applyBoxOpen: saved.applyBoxOpen === true,
     applyInvitations: saved.applyInvitations === true,
+    invitationBudget: INVITATION_BUDGETS.includes(Number(saved.invitationBudget)) ? Number(saved.invitationBudget) : 3000,
+    invitationEvaluation: INVITATION_LEVELS.includes(String(saved.invitationEvaluation)) ? String(saved.invitationEvaluation) : '99',
     caseA: saved.caseA || null,
     caseB: saved.caseB || null,
   };
@@ -57,7 +85,7 @@ function expectedRouletteMultiplier(data) {
   return entries.reduce((sum, row) => sum + Number(row[0]) * Number(row[1]), 0) / weight;
 }
 
-export function createResourcePage({ store, data, view, compareView, dayButton, tripleButton, boxButton, rouletteButton, hunterButton, modeButtons, tableHead, tableBody, tableStatus, columnsOpen, columnsDialog, columnsClose, columnsList, daysDialog, daysOpen, daysClose, daysDisplay, daysKeypad, daysConfirm, summaryList, summaryNote, boxOpenButton, invitationUseButton, caseAApply, caseAAdd, caseBApply, caseBAdd, compareButton, compareBack, compareStatus, compareBody }) {
+export function createResourcePage({ store, data, view, compareView, dayButton, tripleButton, boxButton, rouletteButton, hunterButton, modeButtons, tableHead, tableBody, tableStatus, columnsOpen, columnsDialog, columnsClose, columnsList, daysDialog, daysOpen, daysClose, daysDisplay, daysKeypad, daysConfirm, invitationSettingsOpen, invitationDialog, invitationClose, invitationBudgetChoices, invitationEvaluationChoices, summaryList, summaryNote, boxOpenButton, invitationUseButton, caseAApply, caseAAdd, caseBApply, caseBAdd, compareButton, compareBack, compareStatus, compareBody }) {
   const state = initialState(data.resources);
   const resourceMap = new Map(data.resources.map((resource) => [resource.id, resource]));
   const modeMap = new Map(data.modes.map((mode) => [Number(mode.id), mode]));
@@ -70,6 +98,7 @@ export function createResourcePage({ store, data, view, compareView, dayButton, 
       hunterDouble:state.hunterDouble, modeId:state.modeId, selectedMatch:state.selectedMatch,
       columnOrder:state.columnOrder, visible:state.visible, precision:state.precision,
       applyBoxOpen:state.applyBoxOpen, applyInvitations:state.applyInvitations, caseA:state.caseA, caseB:state.caseB,
+      invitationBudget:state.invitationBudget, invitationEvaluation:state.invitationEvaluation,
     });
   }
 
@@ -147,14 +176,22 @@ export function createResourcePage({ store, data, view, compareView, dayButton, 
         consumed['103'] = invitations;
         totals['103'] = 0;
         const recruitments = invitations / 30;
-        for (const [id, amount] of Object.entries(invitePer30)) totals[id] = (totals[id] || 0) + Number(amount) * recruitments;
+        if(state.invitationEvaluation==='expected') {
+          // Keep the established theoretical calculation unchanged.
+          for(const [id,amount] of Object.entries(invitePer30)) totals[id]=(totals[id]||0)+Number(amount)*recruitments;
+        } else {
+          const perTicket=INVITATION_VALUE_PER_TICKET[state.invitationBudget][state.invitationEvaluation];
+          ['101','102','104'].forEach((id,index)=>{ totals[id]=(totals[id]||0)+invitations*perTicket[index]; });
+        }
       }
     }
     return { totals, consumed };
   }
 
   function renderToggles() {
-    dayButton.textContent = `日数を設定：${state.days}日分`;
+    dayButton.innerHTML = `<span>日数を設定：${state.days}日分</span>`;
+    const evaluationLabel=state.invitationEvaluation==='expected'?'理論期待値':`${state.invitationEvaluation}％`;
+    invitationSettingsOpen.textContent=`招待状換算：${evaluationLabel}・${state.invitationBudget.toLocaleString('ja-JP')}枚`;
     const toggles = [
       [tripleButton,state.triple,'３倍効果を適用中','３倍効果はなし'],
       [boxButton,state.boxesAvailable,'ボックスは獲得可能','すでに５個獲得済み'],
@@ -200,8 +237,7 @@ export function createResourcePage({ store, data, view, compareView, dayButton, 
       rows.push(row);
     }
     tableBody.replaceChildren(...rows);
-    const mode=modeMap.get(state.modeId);
-    tableStatus.textContent=`${mode.name} ／ ${state.days}日 × 1日${state.selectedMatch}マッチまで（数値は期待値、端数は切り上げ）`;
+    tableStatus.textContent='';
   }
 
   function renderSummary() {
@@ -249,13 +285,14 @@ export function createResourcePage({ store, data, view, compareView, dayButton, 
     summaryList.replaceChildren(...renderedRows);
 
     const mode=modeMap.get(state.modeId);
-    summaryNote.textContent=`${mode.name}・${state.days}日・1日${state.selectedMatch}マッチの期待合計${state.applyBoxOpen||state.applyInvitations?'（適用中の使用効果を反映）':''}`;
+    const invitationNote=state.applyInvitations?`・招待状換算 ${state.invitationEvaluation==='expected'?'理論期待値':`${state.invitationEvaluation}％水準／${state.invitationBudget.toLocaleString('ja-JP')}枚基準`}`:'';
+    summaryNote.textContent=`${mode.name}・${state.days}日・1日${state.selectedMatch}マッチのリソース合計${state.applyBoxOpen?'・ボックス開封を反映':''}${invitationNote}`;
   }
 
   function updateCase(which, add) {
     const key=which==='A'?'caseA':'caseB';
     const current=effectiveTotals().totals;
-    const config={modeId:state.modeId,days:state.days,match:state.selectedMatch,flags:[state.triple?'３倍':'通常',state.boxesAvailable?'箱獲得可':'箱上限済',state.rouletteAvailable?'ルーレット可':'ルーレット済',state.hunterDouble?'ハンター2倍':'ハンター通常',state.applyBoxOpen?'箱開封適用':'箱未開封',state.applyInvitations?'招待状使用適用':'招待状未使用'].join('・')};
+    const config={modeId:state.modeId,days:state.days,match:state.selectedMatch,flags:[state.triple?'３倍':'通常',state.boxesAvailable?'箱獲得可':'箱上限済',state.rouletteAvailable?'ルーレット可':'ルーレット済',state.hunterDouble?'ハンター2倍':'ハンター通常',state.applyBoxOpen?'箱開封適用':'箱未開封',state.applyInvitations?`招待状使用適用・${state.invitationEvaluation==='expected'?'理論期待値':`${state.invitationEvaluation}％`}/${state.invitationBudget}枚基準`:'招待状未使用'].join('・')};
     if(add && state[key]) {
       const merged={...state[key].totals};
       Object.entries(current).forEach(([id,value])=>{merged[id]=(merged[id]||0)+value;});
@@ -281,6 +318,16 @@ export function createResourcePage({ store, data, view, compareView, dayButton, 
   }
 
   function render() { renderToggles(); renderTable(); renderSummary(); }
+
+  function renderInvitationChoices() {
+    invitationBudgetChoices.querySelectorAll('[data-invitation-budget]').forEach((button)=>{
+      const selected=Number(button.dataset.invitationBudget)===state.invitationBudget;
+      button.setAttribute('aria-pressed',String(selected)); button.disabled=state.invitationEvaluation==='expected';
+    });
+    invitationEvaluationChoices.querySelectorAll('[data-invitation-evaluation]').forEach((button)=>{
+      button.setAttribute('aria-pressed',String(button.dataset.invitationEvaluation)===state.invitationEvaluation);
+    });
+  }
 
   function renderColumnSettings() {
     const columns=allColumnOrder();
@@ -316,6 +363,17 @@ export function createResourcePage({ store, data, view, compareView, dayButton, 
   daysConfirm.addEventListener('click',()=>{
     const value=Number(dayDraft); if(!Number.isFinite(value)||value<1) return;
     state.days=Math.min(9999,Math.floor(value)); persist(); daysDialog.close(); render();
+  });
+  invitationSettingsOpen.addEventListener('click',()=>{renderInvitationChoices();invitationDialog.showModal();});
+  invitationClose.addEventListener('click',()=>invitationDialog.close());
+  invitationDialog.querySelector('#resource-invitation-close-done')?.addEventListener('click',()=>invitationDialog.close());
+  invitationBudgetChoices.addEventListener('click',(event)=>{
+    const button=event.target.closest('[data-invitation-budget]'); if(!button||state.invitationEvaluation==='expected') return;
+    state.invitationBudget=Number(button.dataset.invitationBudget); persist(); render(); renderInvitationChoices();
+  });
+  invitationEvaluationChoices.addEventListener('click',(event)=>{
+    const button=event.target.closest('[data-invitation-evaluation]'); if(!button) return;
+    state.invitationEvaluation=button.dataset.invitationEvaluation; persist(); render(); renderInvitationChoices();
   });
   [[tripleButton,'triple'],[boxButton,'boxesAvailable'],[rouletteButton,'rouletteAvailable'],[hunterButton,'hunterDouble'],[boxOpenButton,'applyBoxOpen'],[invitationUseButton,'applyInvitations']].forEach(([button,key])=>button.addEventListener('click',()=>{state[key]=!state[key];persist();render();}));
   columnsOpen.addEventListener('click',()=>{renderColumnSettings();columnsDialog.showModal();});

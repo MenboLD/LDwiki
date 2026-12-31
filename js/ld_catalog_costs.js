@@ -6,9 +6,10 @@ const RESOURCE_NAMES = {
 };
 const RANKS = window.LD_UNIT_UPGRADE_COST_DATA.ranks;
 const EMPTY_TOTALS = () => ({ expected: {}, median: {} });
-const ATTEMPT_DISTRIBUTION_CACHE = new Map();
-const MEDIAN_RESULT_CACHE = new Map();
-const MEDIAN_DISTRIBUTION_CACHE = new WeakMap();
+const ASYNC_MEDIAN_CACHE = new Map();
+const ASYNC_MEDIAN_JOBS = new Map();
+let costMedianWorker = null;
+let nextMedianJobId = 1;
 
 function readState() {
   const initial = { mode: 'list', rankId: 'mythical', currentLevel: 6, targetLevel: 12, breakthroughStatistic: 'expected', totals: EMPTY_TOTALS(), deterministicMedian: {}, stochasticSteps: [], history: [] };
@@ -46,74 +47,57 @@ function costItemsHtml(values, includeZero = false) {
     .join('');
 }
 
-function attemptsDistribution(step) {
-  const cacheKey = `${step.chance}|${step.bonus}`;
-  if (ATTEMPT_DISTRIBUTION_CACHE.has(cacheKey)) return ATTEMPT_DISTRIBUTION_CACHE.get(cacheKey);
-  const distribution = [];
-  let survival = 1;
-  for (let failures = 0; failures < 2000; failures += 1) {
-    const chance = Math.min(1, step.chance + failures * step.bonus);
-    distribution.push({ attempts: failures + 1, probability: survival * chance });
-    survival *= 1 - chance;
-    if (chance >= 1 || survival < 1e-13) break;
+function requestBreakthroughMedian(steps, scope, callback) {
+  const signature = `${scope}|${steps.map((step) => `${step.from}:${step.chance}:${step.bonus}:${step.rankCost}:${step.goldCost}`).join(';')}`;
+  if (ASYNC_MEDIAN_CACHE.has(signature)) {
+    callback(ASYNC_MEDIAN_CACHE.get(signature));
+    return;
   }
-  const total = distribution.reduce((sum, item) => sum + item.probability, 0);
-  const normalized = distribution.map((item) => ({ ...item, probability: item.probability / total }));
-  ATTEMPT_DISTRIBUTION_CACHE.set(cacheKey, normalized);
-  return normalized;
-}
-
-function medianTotal(steps, costKey) {
-  const stepKey = (step) => `${step.from}:${step.chance}:${step.bonus}:${step[costKey]}`;
-  const signature = `${costKey}|${steps.map(stepKey).join(';')}`;
-  if (MEDIAN_RESULT_CACHE.has(signature)) return MEDIAN_RESULT_CACHE.get(signature);
-
-  let byCost = MEDIAN_DISTRIBUTION_CACHE.get(steps);
-  if (!byCost) {
-    byCost = new Map();
-    MEDIAN_DISTRIBUTION_CACHE.set(steps, byCost);
-  }
-  const cached = byCost.get(costKey);
-  let distribution = new Map([[0, 1]]);
-  let startIndex = 0;
-  if (cached && cached.length <= steps.length) {
-    const prefix = steps.slice(0, cached.length).map(stepKey).join(';');
-    if (prefix === cached.prefix) {
-      distribution = cached.distribution;
-      startIndex = cached.length;
+  if (!costMedianWorker) {
+    try {
+      costMedianWorker = new Worker(new URL('./ld_catalog_cost_median_worker.js', import.meta.url));
+      costMedianWorker.addEventListener('message', (event) => {
+        const job = ASYNC_MEDIAN_JOBS.get(event.data.id);
+        if (!job) return;
+        ASYNC_MEDIAN_JOBS.delete(event.data.id);
+        if (event.data.error) {
+          job.callbacks.forEach((done) => done(null));
+          return;
+        }
+        const result = event.data.result;
+        if (ASYNC_MEDIAN_CACHE.size >= 64) ASYNC_MEDIAN_CACHE.delete(ASYNC_MEDIAN_CACHE.keys().next().value);
+        ASYNC_MEDIAN_CACHE.set(job.signature, result);
+        job.callbacks.forEach((done) => done(result));
+      });
+      costMedianWorker.addEventListener('error', () => {
+        costMedianWorker?.terminate();
+        costMedianWorker = null;
+        for (const job of ASYNC_MEDIAN_JOBS.values()) job.callbacks.forEach((done) => done(null));
+        ASYNC_MEDIAN_JOBS.clear();
+      });
+    } catch {
+      callback(null);
+      return;
     }
   }
-  for (let index = startIndex; index < steps.length; index += 1) {
-    const step = steps[index];
-    const next = new Map();
-    const attempts = attemptsDistribution(step);
-    for (const [existingCost, existingProbability] of distribution) {
-      for (const item of attempts) {
-        const amount = existingCost + step[costKey] * item.attempts;
-        next.set(amount, (next.get(amount) || 0) + existingProbability * item.probability);
-      }
-    }
-    distribution = next;
+  const existing = [...ASYNC_MEDIAN_JOBS.values()].find((job) => job.signature === signature);
+  if (existing) {
+    existing.callbacks.push(callback);
+    return;
   }
-  byCost.set(costKey, { length: steps.length, prefix: steps.map(stepKey).join(';'), distribution });
-  let cumulative = 0;
-  const ordered = [...distribution.entries()].sort((a, b) => a[0] - b[0]);
-  for (const [amount, probability] of ordered) {
-    cumulative += probability;
-    if (cumulative >= 0.5) {
-      if (MEDIAN_RESULT_CACHE.size >= 128) MEDIAN_RESULT_CACHE.delete(MEDIAN_RESULT_CACHE.keys().next().value);
-      MEDIAN_RESULT_CACHE.set(signature, amount);
-      return amount;
-    }
-  }
-  const result = ordered.at(-1)?.[0] || 0;
-  if (MEDIAN_RESULT_CACHE.size >= 128) MEDIAN_RESULT_CACHE.delete(MEDIAN_RESULT_CACHE.keys().next().value);
-  MEDIAN_RESULT_CACHE.set(signature, result);
-  return result;
+  const id = nextMedianJobId++;
+  ASYNC_MEDIAN_JOBS.set(id, { signature, callbacks: [callback] });
+  costMedianWorker.postMessage({
+    id,
+    scope,
+    steps: steps.map(({ from, chance, bonus, rankCost, goldCost }) => ({ from, chance, bonus, rankCost, goldCost })),
+  });
 }
 
 export function createCostPage({ store, view, modeButtons, rankButtons, listPanel, calcPanel, listContent, currentLevel, targetLevel, calcNote, selectedCost, accumulated, addButton, resetButton, undoButton }) {
   let state = readState();
+  let selectedCostRenderId = 0;
+  let accumulatedRenderId = 0;
   const persist = () => localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   const rank = () => RANKS.find((item) => item.id === state.rankId) || RANKS[4];
   const isCombinedRank = () => state.rankId === 'mythicalHyper';
@@ -532,8 +516,8 @@ export function createCostPage({ store, view, modeButtons, rankButtons, listPane
         [GOLD_ID]: steps.reduce((sum, step) => sum + step.expectedGold, 0),
       },
       median: {
-        [activeRank.resourceId]: medianTotal(steps, 'rankCost'),
-        [GOLD_ID]: medianTotal(steps, 'goldCost'),
+        [activeRank.resourceId]: 0,
+        [GOLD_ID]: 0,
       },
       deterministicMedian: {},
       hasBreakthrough: true,
@@ -591,42 +575,67 @@ export function createCostPage({ store, view, modeButtons, rankButtons, listPane
     if (steps.length) {
       const rankCostExpected = steps.reduce((sum, step) => sum + step.expectedRank, 0);
       const goldExpected = steps.reduce((sum, step) => sum + step.expectedGold, 0);
-      const rankCostMedian = medianTotal(steps, 'rankCost');
-      const goldMedian = medianTotal(steps, 'goldCost');
-      add('140', rankCostExpected, rankCostMedian, false);
-      add(GOLD_ID, goldExpected, goldMedian, false);
+      add('140', rankCostExpected, rankCostExpected, false);
+      add(GOLD_ID, goldExpected, goldExpected, false);
     }
 
     return { expected, median, deterministicMedian, hasBreakthrough: steps.length > 0, steps, fromOption, toOption };
   }
 
   function renderSelectedCost() {
+    const renderId = ++selectedCostRenderId;
     const result = currentCalculation();
     const title = result.fromOption
       ? `${result.fromOption.label} → ${result.toOption.label} のコスト`
       : `Lv.${state.currentLevel} → Lv.${state.targetLevel} のコスト`;
-    const amountValues = state.breakthroughStatistic === 'median' ? result.median : result.expected;
     const toggle = result.hasBreakthrough
       ? `<div class="cost-stat-switch"><span>期待値</span><button type="button" class="cost-stat-toggle" data-breakthrough-stat-toggle aria-label="突破コストの表示を切り替える" role="switch" aria-checked="${state.breakthroughStatistic === 'median'}"><span></span></button><span>中央値</span></div>`
       : '';
-    selectedCost.innerHTML = `<div class="cost-selected-heading"><h2>${title}</h2>${toggle}</div><div class="cost-resource-list">${costItemsHtml(amountValues, true)}</div>`;
+    const heading = `<div class="cost-selected-heading"><h2>${title}</h2>${toggle}</div>`;
+    if (result.hasBreakthrough && state.breakthroughStatistic === 'median') {
+      selectedCost.innerHTML = `${heading}<p class="cost-median-pending">中央値を計算中…</p>`;
+      requestBreakthroughMedian(result.steps, 'selected', (computed) => {
+        if (renderId !== selectedCostRenderId) return;
+        if (!computed) {
+          selectedCost.innerHTML = `${heading}<p class="cost-median-pending is-error">中央値を計算できませんでした。</p>`;
+          return;
+        }
+        const values = { ...result.deterministicMedian };
+        values['140'] = (values['140'] || 0) + computed.rankCost;
+        values[GOLD_ID] = (values[GOLD_ID] || 0) + computed.goldCost;
+        selectedCost.innerHTML = `${heading}<div class="cost-resource-list">${costItemsHtml(values, true)}</div>`;
+      });
+    } else {
+      selectedCost.innerHTML = `${heading}<div class="cost-resource-list">${costItemsHtml(result.expected, true)}</div>`;
+    }
     calcNote.textContent = result.hasBreakthrough
       ? '突破は失敗時の確率アップを含めて計算しています。期待値・中央値の表示を切り替えられます。'
       : '選択したレベル間の各段階コストを合算しています。';
   }
 
   function renderAccumulated() {
-    const medianValues = { ...state.deterministicMedian };
-    if (state.stochasticSteps.length) {
-      medianValues['140'] = (medianValues['140'] || 0) + medianTotal(state.stochasticSteps, 'rankCost');
-      medianValues[GOLD_ID] = (medianValues[GOLD_ID] || 0) + medianTotal(state.stochasticSteps, 'goldCost');
-    }
+    const renderId = ++accumulatedRenderId;
     const hasBreakthrough = state.stochasticSteps.length > 0;
-    const values = hasBreakthrough && state.breakthroughStatistic === 'median' ? medianValues : state.totals.expected;
     const toggle = hasBreakthrough
       ? `<div class="cost-stat-switch"><span>期待値</span><button type="button" class="cost-stat-toggle" data-breakthrough-stat-toggle aria-label="追加合計の表示を切り替える" role="switch" aria-checked="${state.breakthroughStatistic === 'median'}"><span></span></button><span>中央値</span></div>`
       : '';
-    accumulated.innerHTML = `<div class="cost-selected-heading"><h2>追加したコストの合計</h2>${toggle}</div><div class="cost-resource-list">${costItemsHtml(values)}</div>`;
+    const heading = `<div class="cost-selected-heading"><h2>追加したコストの合計</h2>${toggle}</div>`;
+    if (hasBreakthrough && state.breakthroughStatistic === 'median') {
+      accumulated.innerHTML = `${heading}<p class="cost-median-pending">累積中央値を計算中…</p>`;
+      requestBreakthroughMedian(state.stochasticSteps, 'accumulated', (computed) => {
+        if (renderId !== accumulatedRenderId) return;
+        if (!computed) {
+          accumulated.innerHTML = `${heading}<p class="cost-median-pending is-error">累積中央値を計算できませんでした。</p>`;
+          return;
+        }
+        const values = { ...state.deterministicMedian };
+        values['140'] = (values['140'] || 0) + computed.rankCost;
+        values[GOLD_ID] = (values[GOLD_ID] || 0) + computed.goldCost;
+        accumulated.innerHTML = `${heading}<div class="cost-resource-list">${costItemsHtml(values)}</div>`;
+      });
+    } else {
+      accumulated.innerHTML = `${heading}<div class="cost-resource-list">${costItemsHtml(state.totals.expected)}</div>`;
+    }
     undoButton.disabled = state.history.length === 0;
   }
 
