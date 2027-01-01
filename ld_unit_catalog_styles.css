@@ -462,7 +462,7 @@ html,body{touch-action:pan-x pan-y}
 
 /* Resource drop rules and button effect help */
 .content-viewport[data-tab="resourceDropRules"]{overflow:hidden}
-.resource-drop-rules-view{height:100%;min-height:0;background:#fff}
+.resource-drop-rules-view{height:calc(100dvh - 82px);min-height:calc(100dvh - 82px);background:#fff}
 .resource-drop-rules-view iframe{display:block;width:100%;height:100%;min-height:100%;border:0;background:#fff}
 .resource-button-effects-dialog{width:min(92vw,480px);max-width:none;max-height:min(86dvh,760px);overflow:auto;padding:0 0 1px;border:1px solid var(--line);background:#fff;color:var(--ink);box-shadow:0 16px 50px #12233a38}
 .resource-button-effects-dialog::backdrop{background:#111d2f80}
