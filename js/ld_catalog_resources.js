@@ -105,6 +105,7 @@ function expectedRouletteMultiplier(data) {
 }
 
 export function createResourcePage({ store, data, view, compareView, dayButton, tripleButton, boxButton, rouletteButton, hunterButton, modeButtons, tableHead, tableBody, tableStatus, columnsOpen, columnsDialog, columnsClose, columnsList, columnsReset, daysDialog, daysOpen, daysClose, daysDisplay, daysKeypad, daysConfirm, invitationSettingsOpen, invitationDialog, invitationClose, invitationBudgetChoices, invitationEvaluationChoices, invitationMultiplier, summaryList, summaryNote, boxOpenButton, invitationUseButton, caseAApply, caseAAdd, caseAEdit, caseBApply, caseBAdd, caseBEdit, caseConfirmDialog, caseConfirmTitle, caseConfirmNote, caseConfirmContent, caseConfirmClose, caseConfirmCancel, caseConfirmAccept, caseEditorDialog, caseEditorTitle, caseEditorClose, caseEditorList, compareButton, compareBack, compareStatus, compareBody }) {
+  const multiplierToggle = invitationMultiplier || invitationDialog?.querySelector('#resource-invitation-multiplier');
   const state = initialState(data.resources);
   const resourceMap = new Map(data.resources.map((resource) => [resource.id, resource]));
   const modeMap = new Map(data.modes.map((mode) => [Number(mode.id), mode]));
@@ -364,8 +365,10 @@ export function createResourcePage({ store, data, view, compareView, dayButton, 
     invitationEvaluationChoices.querySelectorAll('[data-invitation-evaluation]').forEach((button)=>{
       button.setAttribute('aria-pressed',String(button.dataset.invitationEvaluation)===state.invitationEvaluation);
     });
-    invitationMultiplier.setAttribute('aria-checked',String(state.recruitmentType==='tenfold'));
-    invitationMultiplier.disabled=state.invitationEvaluation==='expected';
+    if(multiplierToggle){
+      multiplierToggle.setAttribute('aria-checked',String(state.recruitmentType==='tenfold'));
+      multiplierToggle.disabled=state.invitationEvaluation==='expected';
+    }
   }
 
   function caseTotalsMarkup(totals) {
@@ -455,7 +458,7 @@ export function createResourcePage({ store, data, view, compareView, dayButton, 
     if(state.invitationEvaluation==='expected') state.recruitmentType='normal';
     persist(); render(); renderInvitationChoices();
   });
-  invitationMultiplier.addEventListener('click',()=>{
+  multiplierToggle?.addEventListener('click',()=>{
     if(state.invitationEvaluation==='expected') return;
     state.recruitmentType=state.recruitmentType==='tenfold'?'normal':'tenfold';
     persist(); render(); renderInvitationChoices();
