@@ -347,3 +347,9 @@ html,body{touch-action:pan-x pan-y}
 .invitation-multiplier-toggle[aria-checked="true"]>span{transform:translateX(20px)}
 .invitation-multiplier-toggle:focus-visible{outline:3px solid #77a9e6;outline-offset:2px}
 .invitation-multiplier-toggle:disabled{cursor:not-allowed;opacity:.42}
+.invitation-multiplier-control.is-expected-disabled>span{color:#c22f3a}
+.invitation-multiplier-note{display:block;margin-top:3px;color:#64748b;font-size:10px;font-weight:500;line-height:1.4}
+.invitation-gentle-explanation{margin:12px 10px 16px;border:1px solid #d6dfeb;background:#f7f9fc;color:#30445d}
+.invitation-gentle-explanation>summary{padding:9px 11px;color:#244d7b;font-size:12px;font-weight:800;cursor:pointer}
+.invitation-gentle-explanation>div{padding:0 11px 9px;font-size:11px;line-height:1.55}
+.invitation-gentle-explanation p{margin:7px 0}
