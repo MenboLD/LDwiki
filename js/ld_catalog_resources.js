@@ -203,8 +203,10 @@ export function createResourcePage({ store, data, view, compareView, dayButton, 
           // Keep the established theoretical calculation unchanged.
           for(const [id,amount] of Object.entries(invitePer30)) totals[id]=(totals[id]||0)+Number(amount)*recruitments;
         } else {
+          const recruitmentRows=window.LD_RECRUITMENT_DATA?.modes?.[state.recruitmentType]?.perTicket;
+          const recruitmentRow=recruitmentRows?.find((row)=>row.tickets===state.invitationBudget&&row.level===state.invitationEvaluation);
           const rateTable=state.recruitmentType==='tenfold'?TENFOLD_INVITATION_VALUE_PER_TICKET:INVITATION_VALUE_PER_TICKET;
-          const perTicket=rateTable[state.invitationBudget][state.invitationEvaluation];
+          const perTicket=recruitmentRow?[recruitmentRow.gold,recruitmentRow.diamond,recruitmentRow.mythStones]:rateTable[state.invitationBudget][state.invitationEvaluation];
           ['101','102','104'].forEach((id,index)=>{ totals[id]=(totals[id]||0)+invitations*perTicket[index]; });
         }
       }

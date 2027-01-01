@@ -8,6 +8,7 @@ import { createUserSettings } from './ld_catalog_user_settings.js';
 import { createRelicPages } from './ld_catalog_relics.js';
 import { createRelicSimulator } from './ld_catalog_relic_simulator.js';
 import { createResourcePage } from './ld_catalog_resources.js';
+import { createRecruitmentPage } from './ld_catalog_recruitment.js';
 import { createCostPage } from './ld_catalog_costs.js';
 import { initializeAccessCounter } from './ld_catalog_access_counter.js';
 
@@ -57,17 +58,39 @@ const elements = {
   costUndo: document.getElementById('cost-undo'),
   menuPlaceholderView: document.getElementById('menu-placeholder-view'),
   menuPlaceholderTitle: document.getElementById('menu-placeholder-title'),
+  recruitmentView: document.getElementById('resource-recruit-view'),
+  recruitmentDataPanel: document.getElementById('resource-recruit-data'),
+  recruitmentSimPanel: document.getElementById('resource-recruit-simulator'),
+  recruitmentSimOpen: document.getElementById('recruit-simulation-open'),
+  recruitmentSimBack: document.getElementById('recruit-sim-back'),
+  recruitmentTypeToggles: [...document.querySelectorAll('[data-recruitment-type-toggle]')],
+  recruitmentTabs: [...document.querySelectorAll('[data-recruit-table]')],
+  recruitmentFilterTickets: document.getElementById('recruit-filter-tickets'),
+  recruitmentFilterLevel: document.getElementById('recruit-filter-level'),
+  recruitmentTableCaption: document.getElementById('recruit-table-caption'),
+  recruitmentTableContainer: document.getElementById('recruit-table-container'),
+  recruitmentInputOpenButtons: [...document.querySelectorAll('[data-recruit-input]')],
+  recruitmentInputDialog: document.getElementById('recruit-input-dialog'),
+  recruitmentInputTitle: document.getElementById('recruit-input-title'),
+  recruitmentInputDisplay: document.getElementById('recruit-input-display'),
+  recruitmentInputKeypad: document.getElementById('recruit-input-keypad'),
+  recruitmentInputClose: document.getElementById('recruit-input-close'),
+  recruitmentInputConfirm: document.getElementById('recruit-input-confirm'),
+  recruitmentOwnedTickets: document.getElementById('recruit-current-tickets'),
+  recruitmentSetCount: document.getElementById('recruit-set-count'),
+  recruitmentSimMeta: document.getElementById('recruit-sim-meta'),
+  recruitmentSimRun: document.getElementById('recruit-sim-run'),
+  recruitmentSimProgress: document.getElementById('recruit-sim-progress'),
+  recruitmentSimResults: document.getElementById('recruit-sim-results'),
+  recruitmentSimSummary: document.getElementById('recruit-sim-summary'),
+  recruitmentSimPercentiles: document.getElementById('recruit-sim-percentiles'),
   resourceDaysOpen: document.getElementById('resource-days-open'),
   resourceInvitationSettingsOpen: document.getElementById('resource-invitation-settings-open'),
   resourceInvitationDialog: document.getElementById('resource-invitation-dialog'),
   resourceInvitationClose: document.getElementById('resource-invitation-close'),
   resourceInvitationBudgetChoices: document.getElementById('resource-invitation-budget-choices'),
   resourceInvitationEvaluationChoices: document.getElementById('resource-invitation-evaluation-choices'),
-  resourceInvitationRatesOpen: document.getElementById('resource-invitation-rates-open'),
-  resourceInvitationRatesDialog: document.getElementById('resource-invitation-rates-dialog'),
-  resourceInvitationRatesClose: document.getElementById('resource-invitation-rates-close'),
-  resourceInvitationExpectedRates: document.getElementById('resource-invitation-expected-rates'),
-  resourceInvitationRateRows: document.getElementById('resource-invitation-rate-rows'),
+  resourceInvitationMultiplier: document.getElementById('resource-invitation-multiplier'),
   resourceTripleToggle: document.getElementById('resource-triple-toggle'),
   resourceBoxToggle: document.getElementById('resource-box-toggle'),
   resourceRouletteToggle: document.getElementById('resource-roulette-toggle'),
@@ -120,6 +143,12 @@ const elements = {
   relicSimBack: document.getElementById('relic-sim-back'),
   relicSimTargets: document.getElementById('relic-sim-target-grid'),
   relicSimCount: document.getElementById('relic-sim-count'),
+  relicSimCountDisplay: document.getElementById('relic-sim-count-display'),
+  relicSimCountDialog: document.getElementById('relic-sim-count-dialog'),
+  relicSimCountClose: document.getElementById('relic-sim-count-close'),
+  relicSimCountPreview: document.getElementById('relic-sim-count-preview'),
+  relicSimCountKeypad: document.getElementById('relic-sim-count-keypad'),
+  relicSimCountConfirm: document.getElementById('relic-sim-count-confirm'),
   relicSimRun: document.getElementById('relic-sim-run'),
   relicSimMulti: document.getElementById('relic-sim-multi'),
   relicSimReselect: document.getElementById('relic-sim-reselect'),
@@ -291,7 +320,13 @@ createRelicSimulator({
   simulatorView: elements.relicSimulatorView,
   backButton: elements.relicSimBack,
   targetGrid: elements.relicSimTargets,
-  countInput: elements.relicSimCount,
+  countButton: elements.relicSimCount,
+  countDisplay: elements.relicSimCountDisplay,
+  countDialog: elements.relicSimCountDialog,
+  countClose: elements.relicSimCountClose,
+  countPreview: elements.relicSimCountPreview,
+  countKeypad: elements.relicSimCountKeypad,
+  countConfirm: elements.relicSimCountConfirm,
   runButton: elements.relicSimRun,
   multiButton: elements.relicSimMulti,
   reselectButton: elements.relicSimReselect,
@@ -341,11 +376,7 @@ createResourcePage({
   invitationClose: elements.resourceInvitationClose,
   invitationBudgetChoices: elements.resourceInvitationBudgetChoices,
   invitationEvaluationChoices: elements.resourceInvitationEvaluationChoices,
-  invitationRatesOpen: elements.resourceInvitationRatesOpen,
-  invitationRatesDialog: elements.resourceInvitationRatesDialog,
-  invitationRatesClose: elements.resourceInvitationRatesClose,
-  invitationExpectedRates: elements.resourceInvitationExpectedRates,
-  invitationRateRows: elements.resourceInvitationRateRows,
+  invitationMultiplier: elements.resourceInvitationMultiplier,
   summaryList: elements.resourceSummaryList,
   summaryNote: elements.resourceSummaryNote,
   boxOpenButton: elements.resourceBoxOpenApply,
@@ -371,6 +402,25 @@ createResourcePage({
   compareBack: elements.resourceCompareBack,
   compareStatus: elements.resourceCompareStatus,
   compareBody: elements.resourceCompareBody,
+});
+
+createRecruitmentPage({
+  data: window.LD_RECRUITMENT_DATA,
+  elements: {
+    dataPanel: elements.recruitmentDataPanel, simPanel: elements.recruitmentSimPanel,
+    simOpen: elements.recruitmentSimOpen, simBack: elements.recruitmentSimBack,
+    typeToggles: elements.recruitmentTypeToggles, tableTabs: elements.recruitmentTabs,
+    filterTickets: elements.recruitmentFilterTickets, filterLevel: elements.recruitmentFilterLevel,
+    tableCaption: elements.recruitmentTableCaption, tableContainer: elements.recruitmentTableContainer,
+    inputOpenButtons: elements.recruitmentInputOpenButtons, inputDialog: elements.recruitmentInputDialog,
+    inputTitle: elements.recruitmentInputTitle, inputDisplay: elements.recruitmentInputDisplay,
+    inputKeypad: elements.recruitmentInputKeypad, inputClose: elements.recruitmentInputClose,
+    inputConfirm: elements.recruitmentInputConfirm, ownedTickets: elements.recruitmentOwnedTickets,
+    setCount: elements.recruitmentSetCount, simMeta: elements.recruitmentSimMeta,
+    simRun: elements.recruitmentSimRun, simProgress: elements.recruitmentSimProgress,
+    simResults: elements.recruitmentSimResults, simSummary: elements.recruitmentSimSummary,
+    simPercentiles: elements.recruitmentSimPercentiles,
+  },
 });
 
 createCostPage({
@@ -399,6 +449,7 @@ function renderView(view) {
   const isRelicListView = view === 'relicList';
   const isRelicSettingsView = view === 'relicSettings';
   const isResourceView = view === 'resourceInfo';
+  const isRecruitmentView = view === 'resourceRecruit';
   const isResourceCompareView = view === 'resourceCompare';
   const isCostView = view === 'costInfo';
   const placeholderTitles = {
@@ -407,7 +458,7 @@ function renderView(view) {
     resourceGuildBattle: 'ギルド・対戦リソース',
   };
   const isMenuPlaceholderView = Object.prototype.hasOwnProperty.call(placeholderTitles, view);
-  const isOtherView = isTableView || isSettingsView || isRelicListView || isRelicSettingsView || isResourceView || isResourceCompareView || isCostView || isMenuPlaceholderView;
+  const isOtherView = isTableView || isSettingsView || isRelicListView || isRelicSettingsView || isResourceView || isRecruitmentView || isResourceCompareView || isCostView || isMenuPlaceholderView;
   elements.shell.dataset.view = view;
   elements.selectorBar.hidden = isOtherView;
   elements.heading.hidden = isOtherView;
@@ -418,14 +469,16 @@ function renderView(view) {
   elements.relicListView.hidden = !isRelicListView;
   elements.relicSettingsView.hidden = !isRelicSettingsView;
   elements.resourceView.hidden = !isResourceView;
+  elements.recruitmentView.hidden = !isRecruitmentView;
   elements.resourceCompareView.hidden = !isResourceCompareView;
   elements.costView.hidden = !isCostView;
   elements.menuPlaceholderView.hidden = !isMenuPlaceholderView;
   if (isMenuPlaceholderView) elements.menuPlaceholderTitle.textContent = placeholderTitles[view];
+  if (isRecruitmentView) { elements.recruitmentDataPanel.hidden = false; elements.recruitmentSimPanel.hidden = true; }
   elements.relicSimulatorView.hidden = true;
   elements.viewport.dataset.simulating = 'false';
   if (isRelicSettingsView) elements.relicSettingsView.hidden = false;
-  elements.viewport.dataset.tab = isTableView ? 'all' : (isSettingsView ? 'userSettings' : isRelicListView ? 'relicList' : isRelicSettingsView ? 'relicSettings' : isResourceView ? 'resourceInfo' : isResourceCompareView ? 'resourceCompare' : isCostView ? 'costInfo' : isMenuPlaceholderView ? 'menuPlaceholder' : store.get('detailTab'));
+  elements.viewport.dataset.tab = isTableView ? 'all' : (isSettingsView ? 'userSettings' : isRelicListView ? 'relicList' : isRelicSettingsView ? 'relicSettings' : isResourceView ? 'resourceInfo' : isRecruitmentView ? 'resourceRecruit' : isResourceCompareView ? 'resourceCompare' : isCostView ? 'costInfo' : isMenuPlaceholderView ? 'menuPlaceholder' : store.get('detailTab'));
 }
 
 store.subscribe('view', renderView);
