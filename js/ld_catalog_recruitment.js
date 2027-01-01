@@ -148,7 +148,6 @@ export function createRecruitmentPage({ data, elements }) {
         else if (reward.id === '104') result.mythStones += Number(reward.amount);
         else if (reward.id === '500' && Number(reward.rarity) === 4) {
           result.mythUnits += 1;
-          result.mythStones += Number(pool.mythUnitStoneConversion);
         }
       }
       if (stageIndex === pool.stages.length - 1 || wins < stage.need) break;
@@ -161,8 +160,13 @@ export function createRecruitmentPage({ data, elements }) {
     const multiplier = state.type === 'tenfold' ? 10 : 1;
     for (let i = 0; i < count; i += 1) {
       const pull = oneRecruitment();
-      for (const key of Object.keys(aggregate)) aggregate[key] += pull[key] * multiplier;
+      aggregate.gold += pull.gold * multiplier;
+      aggregate.diamond += pull.diamond * multiplier;
+      aggregate.mythStones += pull.mythStones * multiplier;
+      // Mythic units are counted as individual units, not as a stack quantity.
+      aggregate.mythUnits += pull.mythUnits;
     }
+    aggregate.mythStones += aggregate.mythUnits * Number(pool.mythUnitStoneConversion);
     return aggregate;
   }
   function renderResults(results, completed, stopped) {
