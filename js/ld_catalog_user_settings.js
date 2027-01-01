@@ -88,20 +88,15 @@ export function createUserSettings({ store, unitIndex, renderUnitImage, view, gr
       imageButton.dataset.mythicId = String(mythicId);
       imageButton.setAttribute('aria-pressed', String(selectedIds.has(mythicId)));
       const action = multiSelect ? (selectedIds.has(mythicId) ? '選択を解除' : '選択') : (mode === 'altar' ? '祭壇レベルを進める' : 'ユニットレベルを進める');
-      imageButton.setAttribute('aria-label', `${unit?.name || mythicId}：${action}`);
-      imageButton.title = `${shownUnit?.name || unit?.name || mythicId} / ${action}`;
-      imageButton.innerHTML = `${renderUnitImage(shownId, shownUnit?.name || unit?.name || String(shownId), 'user-unit-icon')}${selectedIds.has(mythicId) ? '<span class="user-unit-check" aria-hidden="true">✓</span>' : ''}`;
-      const level = document.createElement('span');
-      level.className = 'user-unit-level';
       const altarLevel = profile.altar[mythicId];
-      const altarText = altarLevel === null
-        ? '<span class="user-altar-none">ナシ</span>'
-        : `<strong class="user-altar-number">${altarLevel}</strong>`;
-      const unitText = state === null
-        ? '<span class="user-unit-none">未所持</span>'
-        : `<span class="user-level-tier">${state.tier === 'immortal' ? '不滅' : '神話'}</span> <strong class="user-level-number">${state.level}</strong>`;
-      level.innerHTML = `${unitText} <span class="user-treasure-label">財宝</span> ${altarText}`;
-      tile.append(imageButton, level);
+      const tierLabel = state === null ? '未所持' : `${state.tier === 'immortal' ? '不滅' : '神話'} ${state.level}`;
+      const altarLabel = altarLevel === null ? '専用財宝なし' : `専用財宝 Lv.${altarLevel}`;
+      imageButton.setAttribute('aria-label', `${unit?.name || mythicId}、${tierLabel}、${altarLabel}、${action}`);
+      imageButton.title = `${shownUnit?.name || unit?.name || mythicId} / ${tierLabel} / ${altarLabel} / ${action}`;
+      const unitBadge = state === null ? '' : `<span class="user-unit-level-badge" aria-hidden="true">${state.level}</span>`;
+      const altarBadge = altarLevel === null ? '' : `<span class="user-altar-level-badge" aria-hidden="true">専${altarLevel}</span>`;
+      imageButton.innerHTML = `${renderUnitImage(shownId, shownUnit?.name || unit?.name || String(shownId), 'user-unit-icon')}${selectedIds.has(mythicId) ? '<span class="user-unit-check" aria-hidden="true">✓</span>' : ''}${unitBadge}${altarBadge}`;
+      tile.append(imageButton);
       if (!immortalId) tile.dataset.noImmortal = 'true';
       return tile;
     }));

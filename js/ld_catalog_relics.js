@@ -15,7 +15,8 @@ export function createRelicPages({ store, data, listView, listBody, settingsView
   let pendingBulk = false;
   let pendingTarget = 'selected';
   let draftLevel = 1;
-  let draftProgress = '0';
+  let draftProgress = '';
+  let progressWasClamped = false;
   let applyLevels = false;
   try { applyLevels = localStorage.getItem(APPLY_LEVELS_KEY) === 'true'; } catch { /* */ }
 
@@ -117,9 +118,8 @@ export function createRelicPages({ store, data, listView, listBody, settingsView
       const levelMax = currentLevel < 11 ? needed(currentLevel) : 0;
       const inputMax = Math.min(...pendingIds.map((id) => states.get(id).level < 11 ? needed(states.get(id).level) - 1 : 0));
       const entered = Number(draftProgress) || 0;
-      const invalid = entered > inputMax;
-      effectText.innerHTML = `<strong>レベル：${currentLevel}　進行状況：${escape(draftProgress || '0')}／${levelMax}</strong><br><span>※入力可能な値の範囲：0～<b class="relic-range-max">${inputMax}</b>まで</span>${invalid ? '<br><strong class="relic-input-error">次のレベルに到達する進行値は入力できません！</strong>' : ''}`;
-      confirmButton.disabled = invalid;
+      effectText.innerHTML = `<strong>レベル：${currentLevel}　進行状況：${escape(draftProgress || '0')}／${levelMax}</strong><br><span>※入力可能な値の範囲：0～<b class="relic-range-max">${inputMax}</b>まで</span>${progressWasClamped ? '<br><strong class="relic-input-error">入力可能な値を超えていたため、最大値に自動修正されました。</strong>' : ''}`;
+      confirmButton.disabled = draftProgress === '';
     }
     effectText.classList.remove('is-flashing');
     if (changed) { void effectText.offsetWidth; effectText.classList.add('is-flashing'); }
@@ -132,21 +132,19 @@ export function createRelicPages({ store, data, listView, listBody, settingsView
         button.setAttribute('aria-pressed', String(draftLevel === n)); actionList.append(button);
       }
     } else {
-      const display = document.createElement('output'); display.className = 'progress-number-display'; display.textContent = draftProgress || '0'; display.setAttribute('aria-live', 'polite'); actionList.append(display);
-      for (const digit of ['1','2','3','4','5','6','7','8','9','0','BS']) {
+      const display = document.createElement('output'); display.className = 'progress-number-display'; display.textContent = draftProgress || '進行状況を入力してください'; display.setAttribute('aria-live', 'polite'); actionList.append(display);
+      for (const digit of ['1','2','3','4','5','6','7','8','9','Clear','0','BS']) {
         const button = document.createElement('button'); button.type = 'button'; button.className = 'relic-action-button'; button.textContent = digit; button.dataset.digit = digit; actionList.append(button);
       }
     }
-    confirmButton.disabled = false;
+    confirmButton.disabled = mode === 'progress' && draftProgress === '';
   }
   function openEditor(ids, bulk, target = 'selected') {
     pendingIds = ids; pendingBulk = bulk; pendingTarget = target;
     const relic = findRelic(ids[0]); const state = states.get(ids[0]);
     draftLevel = state.level;
-    if (bulk && mode === 'progress') {
-      const max = Math.min(...ids.map((id) => states.get(id).level < 11 ? needed(states.get(id).level) - 1 : 0));
-      draftProgress = String(Math.min(max, ...ids.map((id) => states.get(id).progress)));
-    } else draftProgress = String(state.progress);
+    draftProgress = mode === 'progress' ? '' : String(state.progress);
+    progressWasClamped = false;
     dialogTitle.textContent = bulk ? `遺物${mode === 'level' ? 'レベル' : '進行状況'}を一括編集（${ids.length}件）` : relic.name;
     updateEffectPreview(false); buildModal();
     if (typeof dialog.showModal === 'function') dialog.showModal(); else dialog.setAttribute('open', '');
@@ -177,8 +175,24 @@ export function createRelicPages({ store, data, listView, listBody, settingsView
     if (levelButton) { draftLevel = Number(levelButton.dataset.levelChoice); actionList.querySelectorAll('[data-level-choice]').forEach((item) => item.setAttribute('aria-pressed', String(item === levelButton))); updateEffectPreview(); return; }
     const digitButton = event.target.closest('[data-digit]'); if (!digitButton) return;
     const digit = digitButton.dataset.digit;
-    draftProgress = digit === 'BS' ? (draftProgress.length > 1 ? draftProgress.slice(0, -1) : '0') : (draftProgress === '0' ? digit : `${draftProgress}${digit}`).slice(0, 6);
-    actionList.querySelector('.progress-number-display').textContent = draftProgress; updateEffectPreview();
+    if (digit === 'Clear') {
+      draftProgress = '';
+      progressWasClamped = false;
+    } else if (digit === 'BS') {
+      draftProgress = draftProgress.slice(0, -1);
+      progressWasClamped = false;
+    } else {
+      const next = (draftProgress === '0' ? digit : `${draftProgress}${digit}`).slice(0, 6);
+      const max = Math.min(...pendingIds.map((id) => states.get(id).level < 11 ? needed(states.get(id).level) - 1 : 0));
+      if (Number(next) > max) {
+        draftProgress = String(max);
+        progressWasClamped = true;
+      } else {
+        draftProgress = next;
+        progressWasClamped = false;
+      }
+    }
+    actionList.querySelector('.progress-number-display').textContent = draftProgress || '進行状況を入力してください'; updateEffectPreview();
   });
   confirmButton.addEventListener('click', confirmEdit);
   applyLevelsButton.addEventListener('click', () => { applyLevels = !applyLevels; try { localStorage.setItem(APPLY_LEVELS_KEY, String(applyLevels)); } catch { /* */ } renderList(); });
