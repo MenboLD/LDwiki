@@ -338,3 +338,12 @@ html,body{touch-action:pan-x pan-y}
 .cost-case-card .cost-resource-list{min-height:0}
 .cost-case-empty{color:#748196;font-size:9px}
 @media(max-width:390px){.resource-case-actions>div{gap:3px;padding:3px}.resource-case-actions button{font-size:8px}.resource-case-actions>div>button[id$="-edit"]{font-size:9px}.invitation-rates-table{font-size:9px}.resource-case-confirm-content,.resource-case-editor-list{max-height:55dvh}}
+
+/* 招待状の通常／10倍募集倍率スイッチ */
+.invitation-multiplier-control{display:flex;align-items:center;justify-content:center;gap:11px;min-height:38px;color:#263b57;font-size:13px;font-weight:750}
+.invitation-multiplier-toggle{position:relative;display:inline-flex;align-items:center;width:48px;height:28px;padding:3px;border:1px solid #75879e;border-radius:999px;background:#b8c3d0;cursor:pointer;transition:background-color .18s ease,border-color .18s ease,opacity .18s ease}
+.invitation-multiplier-toggle>span{display:block;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #12233a55;transform:translateX(0);transition:transform .18s ease}
+.invitation-multiplier-toggle[aria-checked="true"]{border-color:#214f82;background:#2d5d91}
+.invitation-multiplier-toggle[aria-checked="true"]>span{transform:translateX(20px)}
+.invitation-multiplier-toggle:focus-visible{outline:3px solid #77a9e6;outline-offset:2px}
+.invitation-multiplier-toggle:disabled{cursor:not-allowed;opacity:.42}
