@@ -2,220 +2,48 @@
 <html lang="ja">
 <head>
   <meta charset="utf-8">
-  
-  <meta name="description" content="ラッキー傭兵団（LuckyDefense）の攻略Wiki。掲示板・ユニット育成状態・各種データをまとめています。">
-  <link rel="icon" href="favicon.ico">
-  <link rel="apple-touch-icon" href="apple-touch-icon.png">
-  <link rel="manifest" href="manifest.webmanifest">
-  <meta name="theme-color" content="#06080c">
-
-  <!-- OGP -->
-  <meta property="og:title" content="ラッキー傭兵団 攻略 wiki">
-  <meta property="og:description" content="ラッキー傭兵団（LuckyDefense）の攻略Wiki。掲示板・ユニット育成状態・各種データ。">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="ラッキー傭兵団のユニット図鑑、ユニットリスト、スキル、遺物、マッチ報酬、ユニット募集、育成コストを確認できる日本語データベースです。">
+  <meta name="robots" content="index,follow">
   <meta property="og:type" content="website">
-  <meta property="og:url" content="https://menbold.github.io/LDwiki/">
-  <meta property="og:image" content="https://menbold.github.io/LDwiki/ogp.png">
-  <meta name="twitter:card" content="summary_large_image">
-
-<title>ラッキー傭兵団 攻略 wiki</title>
-  <meta name="ldwiki-build" content="20251220ah">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="stylesheet" href="/LDwiki/index.css?v=20251220ah">
-  <link rel="stylesheet" href="/LDwiki/common_header.css?v=20251220ah">
+  <meta property="og:title" content="ラッキー傭兵団 データベース">
+  <meta property="og:description" content="ユニット、スキル、遺物、報酬、募集、育成コストを調べられる日本語データベース。">
+  <title>ラッキー傭兵団 データベース｜ユニット・遺物・リソース情報</title>
+  <link rel="canonical" href="https://menbold.github.io/LDwiki/">
+  <link rel="icon" href="./favicon.ico" sizes="any">
+  <style>
+    :root{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#18243a;background:#f4f6f9}
+    *{box-sizing:border-box}
+    body{margin:0;line-height:1.6}
+    main{width:min(760px,100%);margin:0 auto;padding:28px 18px}
+    header{padding:18px 20px;background:#fff;border:1px solid #dfe5ec}
+    h1{margin:0 0 8px;font-size:clamp(22px,5vw,32px);line-height:1.3}
+    p{margin:10px 0;color:#46566c}
+    h2{margin:24px 0 8px;font-size:18px}
+    ul{padding-left:22px;color:#46566c}
+    .open-app{display:inline-block;margin-top:12px;padding:11px 16px;background:#274f80;color:#fff;text-decoration:none;font-weight:750}
+    .open-app:focus-visible{outline:3px solid #e7b848;outline-offset:3px}
+    footer{margin-top:22px;color:#758196;font-size:12px}
+  </style>
 </head>
-<body data-page-name="トップ">
-  <!-- 上部固定ヘッダー -->
-  <div class="topbar" role="banner">
-    <div class="topbar-row topbar-row--primary">
-      <div class="topbar-title">ラッキー傭兵団 攻略 wiki</div>
-      <div class="topbar-page" id="topbarPageName">&gt; トップ</div>
-      <button class="topbar-menu-btn" id="topbarMenuBtn" type="button" aria-label="メニューを開閉">☰</button>
-    </div>
-
-    <form class="topbar-row topbar-row--auth" id="authForm" aria-label="ログイン操作" autocomplete="on">
-      <div class="topbar-auth-label" id="topbarAuthLabel">未ログイン：</div>
-
-      <label class="topbar-auth-field" aria-label="ユーザー名">
-        <input id="authUserName" type="text" inputmode="text" autocomplete="username" placeholder="ユーザー名" />
-      </label>
-
-      <label class="topbar-auth-field" aria-label="パス">
-        <input id="authPass" type="password" autocomplete="current-password" placeholder="" />
-        <div class="topbar-auth-ghost" id="authGhost">ゲスト状態</div>
-      </label>
-
-      <button class="topbar-auth-btn" id="authLoginBtn" type="button">ログイン</button>
-
-      <div class="topbar-auth-state" id="authStateWrap">
-        <span class="topbar-auth-state-text" id="authStateText">ログイン中: -</span>
-        <button class="topbar-auth-logout" id="authLogoutBtn" type="button">ログアウト</button>
-      </div>
-    </form>
-  </div>
-
-  <!-- 左側ドロワーメニュー -->
-  <nav class="drawer" id="drawer" aria-label="サイトメニュー">
-    <div class="drawer-header">
-      <p class="drawer-title">ラッキー傭兵団 攻略 wiki</p>
-      <p class="drawer-subtitle">(試験運用・作成中)</p>
-    </div>
-    <div class="drawer-close-row">
-      <button class="drawer-close-button" type="button" id="drawerCloseBtn">閉じる ◀</button>
-    </div>
-    <div class="drawer-body">
-      <ul class="drawer-nav">
-        <!-- 上段：メイン導線 -->
-        <li class="drawer-nav-item">
-          <a href="#" class="drawer-link">トップページ</a>
-        </li>
-        <li class="drawer-nav-item">
-          <a href="#" class="drawer-link">情報掲示板</a>
-        </li>
-        <li class="drawer-nav-item">
-          <a href="#" class="drawer-link">ユーザーデータベース</a>
-        </li>
-        <li class="drawer-nav-item">
-          <a href="#" class="drawer-link">攻略の手引き</a>
-        </li>
-        <li class="drawer-nav-item">
-          <a href="#" class="drawer-link">ユニットDB</a>
-        </li>
-        <li class="drawer-nav-item">
-          <a href="#" class="drawer-link">データツール</a>
-        </li>
-
-        <!-- スペース -->
-        <li class="drawer-group-separator"></li>
-
-        <!-- 中段：サイト情報系 -->
-        <li class="drawer-nav-item">
-          <a href="#" class="drawer-link">サイトについて</a>
-        </li>
-        <li class="drawer-nav-item">
-          <a href="#" class="drawer-link">利用ルール</a>
-        </li>
-        <li class="drawer-nav-item">
-          <a href="#" class="drawer-link">更新履歴</a>
-        </li>
-
-        <!-- スペース -->
-        <li class="drawer-group-separator"></li>
-
-        <!-- 下段：編集者向け -->
-        <li class="drawer-nav-item">
-          <a href="#" class="drawer-link">編集者ログイン / ログアウト</a>
-        </li>
-      </ul>
-    </div>
-    <div class="drawer-footer">
-      編集メニューや子ツリー（攻略・ユニットDB・データツール）は、後日ここから展開予定。
-    </div>
-  </nav>
-
-  <div class="drawer-overlay" id="drawerOverlay"></div>
-<!-- ページ本体 -->
-  <div class="page">
+<body>
+  <main>
     <header>
-      <h1>ラッキー傭兵団 攻略 wiki</h1>
-      <p class="subtitle">(試験運用・作成中)</p>
+      <h1>ラッキー傭兵団 データベース</h1>
+      <p>ラッキー傭兵団のユニットやゲーム内リソースを日本語で確認できるファンデータベースです。</p>
+      <a class="open-app" href="./lucky_defense_unit_catalog_jp.html">データベースを開く</a>
     </header>
-
-    <main>
-      <section class="category-list" aria-label="主要カテゴリ">
-        <article class="category-card" data-link="#">
-          <div class="category-title">
-            <span class="icon">🏠</span>
-            <span>トップページ</span>
-            <span class="category-arrow">›</span>
-          </div>
-          <p class="category-desc">
-            サイト全体の案内・新着情報への入口です。（このページ）
-          </p>
-        </article>
-
-        <article class="category-card" data-link="#">
-          <div class="category-title">
-            <span class="icon">📡</span>
-            <span>情報掲示板</span>
-            <span class="category-arrow">›</span>
-          </div>
-          <p class="category-desc">
-            検証結果やアップデート情報などを共有し、議論するための掲示板です。
-          </p>
-        </article>
-
-        <article class="category-card" data-link="#">
-          <div class="category-title">
-            <span class="icon">👤</span>
-            <span>ユーザーデータベース</span>
-            <span class="category-arrow">›</span>
-          </div>
-          <p class="category-desc">
-            自分の金庫・育成状況を登録し、質問や議論時の前提情報として参照できる予定のページです。
-          </p>
-        </article>
-
-        <article class="category-card" data-link="#">
-          <div class="category-title">
-            <span class="icon">📖</span>
-            <span>攻略の手引き</span>
-            <span class="category-arrow">›</span>
-          </div>
-          <p class="category-desc">
-            ゲームシステムの基本や育成指針などをまとめた解説ページ群です。
-          </p>
-        </article>
-
-        <article class="category-card" data-link="#">
-          <div class="category-title">
-            <span class="icon">📚</span>
-            <span>ユニットDB</span>
-            <span class="category-arrow">›</span>
-          </div>
-          <p class="category-desc">
-            各ユニットのステータスやスキル、運用例を整理するデータベースです。
-          </p>
-        </article>
-
-        <article class="category-card" data-link="#">
-          <div class="category-title">
-            <span class="icon">🧮</span>
-            <span>データツール</span>
-            <span class="category-arrow">›</span>
-          </div>
-          <p class="category-desc">
-            DPS計算や月間リソース期待値など、各種シミュレーターや計算ツールをまとめたページです。
-          </p>
-        </article>
-      </section>
-
-      <!-- 下部セクション -->
-      <section class="section" aria-label="最近の更新">
-        <h2>最近の更新</h2>
-        <ul>
-          <li>2025-12-03: トップページのモックアップ作成</li>
-          <li>（ここに、ユニットDBやツールの更新情報などを追記予定）</li>
-        </ul>
-      </section>
-
-      <section class="section" aria-label="お知らせ">
-        <h2>お知らせ</h2>
-        <p class="muted">
-          現在は試験運用中です。内容・構成・URLなどは予告なく変更される可能性があります。
-        </p>
-      </section>
-
-      <section class="section" aria-label="利用規約・ルール">
-        <h2>利用ルール・方針</h2>
-        <p class="muted">
-          利用ルール・編集方針などの詳細ページへのリンクを、後日ここに配置予定です。<br>
-          荒らし対策やコメント方針、編集権限についても明文化していきます。
-        </p>
-      </section>
-    </main>
-  </div>
-  <script src="/LDwiki/supabase_config.js?v=20251220ah"></script>
-  <script src="/LDwiki/common_header.js?v=20251220ah"></script>
-  <script src="/LDwiki/index.js?v=20251220ah"></script>
+    <section aria-labelledby="contents-title">
+      <h2 id="contents-title">掲載内容</h2>
+      <ul>
+        <li>全ユニットの基本情報、スキル、レベル解放、専用財宝</li>
+        <li>ユニットレベルや遺物レベルの設定とシミュレーション</li>
+        <li>マッチで獲得できるリソースやユニット募集の期待値・シミュレーション</li>
+        <li>ユニットのアップグレードや限界突破に必要なコスト</li>
+      </ul>
+      <p>スマートフォンとパソコンから利用できます。各ページのデータを見比べながら、育成や募集の計画にお役立てください。</p>
+    </section>
+    <footer>ラッキー傭兵団 データベース</footer>
+  </main>
 </body>
 </html>

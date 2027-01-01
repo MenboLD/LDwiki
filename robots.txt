@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://menbold.github.io/LDwiki/sitemap.xml
