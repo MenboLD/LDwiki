@@ -451,3 +451,11 @@ html,body{touch-action:pan-x pan-y}
 .user-unit-level-badge{top:2px;right:2px;color:#ff3037;font-size:clamp(12px,3.8vw,17px)}
 .user-altar-level-badge{right:2px;bottom:2px;color:#34e47a;font-size:clamp(9px,2.9vw,13px);letter-spacing:-.35px}
 .user-unit-check{top:2px;right:auto;left:2px;z-index:3}
+
+/* Match the requested medium-strength tier colors and outlined level badges. */
+.user-unit-tile.is-mythic .user-unit-icon-button,.user-unit-tile.is-selected.is-mythic .user-unit-icon-button{background:#6da9df}
+.user-unit-tile.is-immortal .user-unit-icon-button,.user-unit-tile.is-selected.is-immortal .user-unit-icon-button{background:#df7f91}
+.user-unit-tile.is-immortal-rainbow .user-unit-icon-button,.user-unit-tile.is-selected.is-immortal-rainbow .user-unit-icon-button{background:linear-gradient(135deg,#f06d77 0%,#f4a94f 20%,#e8d75f 40%,#62c982 60%,#5ab7e6 80%,#a47ad6 100%)}
+.user-unit-level-badge,.user-altar-level-badge{white-space:nowrap;-webkit-text-stroke:1.8px #111;text-shadow:1px 1px 0 #111,-1px 1px 0 #111,1px -1px 0 #111,-1px -1px 0 #111,0 2px 1px #111}
+.user-unit-level-badge{top:4px;right:4px;color:#ff2638;font-size:clamp(16px,4.4vw,24px)}
+.user-altar-level-badge{right:4px;bottom:4px;color:#16dc63;font-size:clamp(12px,3.4vw,18px);letter-spacing:-.4px}
