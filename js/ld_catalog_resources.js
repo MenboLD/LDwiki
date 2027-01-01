@@ -368,6 +368,7 @@ export function createResourcePage({ store, data, view, compareView, dayButton, 
     if(multiplierToggle){
       multiplierToggle.setAttribute('aria-checked',String(state.recruitmentType==='tenfold'));
       multiplierToggle.disabled=state.invitationEvaluation==='expected';
+      multiplierToggle.closest('.invitation-multiplier-control')?.classList.toggle('is-expected-disabled',state.invitationEvaluation==='expected');
     }
   }
 
