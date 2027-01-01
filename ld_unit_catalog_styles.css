@@ -438,3 +438,16 @@ html,body{touch-action:pan-x pan-y}
 .relic-sim-count-block{min-width:0;flex:1}
 .relic-sim-count-button{width:100%;min-width:0}
 .relic-sim-controls>button{flex:0 0 24%;align-self:center;min-width:88px;min-height:48px;height:auto}
+
+/* Relic progress input starts blank, can be cleared, and clamps at its per-level cap. */
+.progress-number-display{justify-content:center;text-align:center;font-size:15px;color:#718096}
+.progress-number-display:not(:empty){font-variant-numeric:tabular-nums}
+.progress-keypad [data-digit="Clear"]{font-size:10px;font-weight:800}
+.relic-input-error{color:#c52232;font-weight:850}
+
+/* Keep unit and exclusive treasure levels legible as image-corner badges. */
+.user-unit-icon-button{overflow:hidden}
+.user-unit-level-badge,.user-altar-level-badge{position:absolute;z-index:2;pointer-events:none;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-weight:950;line-height:1;paint-order:stroke fill;-webkit-text-stroke:1.35px #101010;text-shadow:1px 1px 0 #101010,-1px 1px 0 #101010,1px -1px 0 #101010,-1px -1px 0 #101010}
+.user-unit-level-badge{top:2px;right:2px;color:#ff3037;font-size:clamp(12px,3.8vw,17px)}
+.user-altar-level-badge{right:2px;bottom:2px;color:#34e47a;font-size:clamp(9px,2.9vw,13px);letter-spacing:-.35px}
+.user-unit-check{top:2px;right:auto;left:2px;z-index:3}
