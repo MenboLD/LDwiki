@@ -113,15 +113,15 @@ export function createRecruitmentPage({ data, elements }) {
     renderSimulatorInputs();
   }
   function formatDraft() {
-    const raw = state.draft ? integerFormatter.format(Number(state.draft)) : '0';
-    elements.inputDisplay.textContent = raw;
+    const prompt = state.inputTarget === 'tickets' ? '招待状枚数を入力してください' : 'シミュレーションセット数を入力してください';
+    elements.inputDisplay.textContent = state.draft ? integerFormatter.format(Number(state.draft)) : prompt;
     const value = Number(state.draft || 0);
-    const valid = state.inputTarget === 'tickets' ? value >= 0 && value <= 100_000_000 : value >= 1 && value <= 100_000;
+    const valid = state.draft.length > 0 && (state.inputTarget === 'tickets' ? value >= 0 && value <= 100_000_000 : value >= 1 && value <= 100_000);
     elements.inputConfirm.disabled = !valid;
   }
   function openNumberInput(target) {
     state.inputTarget = target;
-    state.draft = String(target === 'tickets' ? state.tickets : state.sets);
+    state.draft = '';
     elements.inputTitle.textContent = target === 'tickets' ? '現在の招待状枚数' : 'シミュレーションセット数';
     formatDraft();
     elements.inputDialog.showModal();
