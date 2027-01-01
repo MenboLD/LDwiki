@@ -104,7 +104,7 @@ function expectedRouletteMultiplier(data) {
   return entries.reduce((sum, row) => sum + Number(row[0]) * Number(row[1]), 0) / weight;
 }
 
-export function createResourcePage({ store, data, view, compareView, dayButton, tripleButton, boxButton, rouletteButton, hunterButton, modeButtons, tableHead, tableBody, tableStatus, columnsOpen, columnsDialog, columnsClose, columnsList, columnsReset, daysDialog, daysOpen, daysClose, daysDisplay, daysKeypad, daysConfirm, invitationSettingsOpen, invitationDialog, invitationClose, invitationBudgetChoices, invitationEvaluationChoices, invitationMultiplier, summaryList, summaryNote, boxOpenButton, invitationUseButton, caseAApply, caseAAdd, caseAEdit, caseBApply, caseBAdd, caseBEdit, caseConfirmDialog, caseConfirmTitle, caseConfirmNote, caseConfirmContent, caseConfirmClose, caseConfirmCancel, caseConfirmAccept, caseEditorDialog, caseEditorTitle, caseEditorClose, caseEditorList, compareButton, compareBack, compareStatus, compareBody }) {
+export function createResourcePage({ store, data, view, compareView, dayButton, tripleButton, boxButton, rouletteButton, hunterButton, modeButtons, tableHead, tableBody, tableStatus, columnsOpen, columnsDialog, columnsClose, columnsList, columnsReset, buttonEffectsOpen, buttonEffectsDialog, buttonEffectsClose, daysDialog, daysOpen, daysClose, daysDisplay, daysKeypad, daysConfirm, invitationSettingsOpen, invitationDialog, invitationClose, invitationBudgetChoices, invitationEvaluationChoices, invitationMultiplier, summaryList, summaryNote, boxOpenButton, invitationUseButton, caseAApply, caseAAdd, caseAEdit, caseBApply, caseBAdd, caseBEdit, caseConfirmDialog, caseConfirmTitle, caseConfirmNote, caseConfirmContent, caseConfirmClose, caseConfirmCancel, caseConfirmAccept, caseEditorDialog, caseEditorTitle, caseEditorClose, caseEditorList, compareButton, compareBack, compareStatus, compareBody }) {
   const multiplierToggle = invitationMultiplier || invitationDialog?.querySelector('#resource-invitation-multiplier');
   const state = initialState(data.resources);
   const resourceMap = new Map(data.resources.map((resource) => [resource.id, resource]));
@@ -493,6 +493,9 @@ export function createResourcePage({ store, data, view, compareView, dayButton, 
   [[tripleButton,'triple'],[boxButton,'boxesAvailable'],[rouletteButton,'rouletteAvailable'],[hunterButton,'hunterDouble'],[boxOpenButton,'applyBoxOpen'],[invitationUseButton,'applyInvitations']].forEach(([button,key])=>button.addEventListener('click',()=>{state[key]=!state[key];persist();render();}));
   columnsOpen.addEventListener('click',()=>{renderColumnSettings();columnsDialog.showModal();});
   columnsClose.addEventListener('click',()=>columnsDialog.close());
+  buttonEffectsOpen.addEventListener('click',()=>buttonEffectsDialog.showModal());
+  buttonEffectsClose.addEventListener('click',()=>buttonEffectsDialog.close());
+  buttonEffectsDialog.querySelector('.resource-dialog-confirm')?.addEventListener('click',()=>buttonEffectsDialog.close());
   columnsReset.addEventListener('click',()=>{
     const ids=data.resources.map((resource)=>resource.id);
     state.columnOrder=[...DEFAULT_COLUMN_ORDER.filter((id)=>ids.includes(id)),...ids.filter((id)=>!DEFAULT_COLUMN_ORDER.includes(id))];

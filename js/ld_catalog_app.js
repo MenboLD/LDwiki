@@ -41,6 +41,7 @@ const elements = {
   relicListView: document.getElementById('relic-list-view'),
   relicListBody: document.getElementById('relic-list-body'),
   resourceView: document.getElementById('resource-info-view'),
+  resourceDropRulesView: document.getElementById('resource-drop-rules-view'),
   resourceCompareView: document.getElementById('resource-compare-view'),
   costView: document.getElementById('cost-info-view'),
   costModeButtons: [...document.querySelectorAll('[data-cost-mode]')],
@@ -103,6 +104,9 @@ const elements = {
   resourceColumnsDialog: document.getElementById('resource-columns-dialog'),
   resourceColumnsClose: document.getElementById('resource-columns-close'),
   resourceColumnsList: document.getElementById('resource-columns-list'),
+  resourceButtonEffectsOpen: document.getElementById('resource-button-effects-open'),
+  resourceButtonEffectsDialog: document.getElementById('resource-button-effects-dialog'),
+  resourceButtonEffectsClose: document.getElementById('resource-button-effects-close'),
   resourceColumnsReset: document.getElementById('resource-columns-reset'),
   resourceDaysDialog: document.getElementById('resource-days-dialog'),
   resourceDaysClose: document.getElementById('resource-days-close'),
@@ -365,6 +369,9 @@ createResourcePage({
   columnsClose: elements.resourceColumnsClose,
   columnsList: elements.resourceColumnsList,
   columnsReset: elements.resourceColumnsReset,
+  buttonEffectsOpen: elements.resourceButtonEffectsOpen,
+  buttonEffectsDialog: elements.resourceButtonEffectsDialog,
+  buttonEffectsClose: elements.resourceButtonEffectsClose,
   daysDialog: elements.resourceDaysDialog,
   daysOpen: elements.resourceDaysOpen,
   daysClose: elements.resourceDaysClose,
@@ -449,6 +456,7 @@ function renderView(view) {
   const isRelicListView = view === 'relicList';
   const isRelicSettingsView = view === 'relicSettings';
   const isResourceView = view === 'resourceInfo';
+  const isResourceDropRulesView = view === 'resourceDropRules';
   const isRecruitmentView = view === 'resourceRecruit';
   const isResourceCompareView = view === 'resourceCompare';
   const isCostView = view === 'costInfo';
@@ -458,7 +466,7 @@ function renderView(view) {
     resourceGuildBattle: 'ギルド・対戦リソース',
   };
   const isMenuPlaceholderView = Object.prototype.hasOwnProperty.call(placeholderTitles, view);
-  const isOtherView = isTableView || isSettingsView || isRelicListView || isRelicSettingsView || isResourceView || isRecruitmentView || isResourceCompareView || isCostView || isMenuPlaceholderView;
+  const isOtherView = isTableView || isSettingsView || isRelicListView || isRelicSettingsView || isResourceView || isResourceDropRulesView || isRecruitmentView || isResourceCompareView || isCostView || isMenuPlaceholderView;
   elements.shell.dataset.view = view;
   elements.selectorBar.hidden = isOtherView;
   elements.heading.hidden = isOtherView;
@@ -469,6 +477,7 @@ function renderView(view) {
   elements.relicListView.hidden = !isRelicListView;
   elements.relicSettingsView.hidden = !isRelicSettingsView;
   elements.resourceView.hidden = !isResourceView;
+  elements.resourceDropRulesView.hidden = !isResourceDropRulesView;
   elements.recruitmentView.hidden = !isRecruitmentView;
   elements.resourceCompareView.hidden = !isResourceCompareView;
   elements.costView.hidden = !isCostView;
@@ -478,7 +487,7 @@ function renderView(view) {
   elements.relicSimulatorView.hidden = true;
   elements.viewport.dataset.simulating = 'false';
   if (isRelicSettingsView) elements.relicSettingsView.hidden = false;
-  elements.viewport.dataset.tab = isTableView ? 'all' : (isSettingsView ? 'userSettings' : isRelicListView ? 'relicList' : isRelicSettingsView ? 'relicSettings' : isResourceView ? 'resourceInfo' : isRecruitmentView ? 'resourceRecruit' : isResourceCompareView ? 'resourceCompare' : isCostView ? 'costInfo' : isMenuPlaceholderView ? 'menuPlaceholder' : store.get('detailTab'));
+  elements.viewport.dataset.tab = isTableView ? 'all' : (isSettingsView ? 'userSettings' : isRelicListView ? 'relicList' : isRelicSettingsView ? 'relicSettings' : isResourceView ? 'resourceInfo' : isResourceDropRulesView ? 'resourceDropRules' : isRecruitmentView ? 'resourceRecruit' : isResourceCompareView ? 'resourceCompare' : isCostView ? 'costInfo' : isMenuPlaceholderView ? 'menuPlaceholder' : store.get('detailTab'));
 }
 
 store.subscribe('view', renderView);
