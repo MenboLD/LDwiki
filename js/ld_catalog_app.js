@@ -41,6 +41,7 @@ const elements = {
   relicListView: document.getElementById('relic-list-view'),
   relicListBody: document.getElementById('relic-list-body'),
   resourceView: document.getElementById('resource-info-view'),
+  resourceRateView: document.getElementById('resource-rate-view'),
   resourceDropRulesView: document.getElementById('resource-drop-rules-view'),
   resourceCompareView: document.getElementById('resource-compare-view'),
   costView: document.getElementById('cost-info-view'),
@@ -460,19 +461,19 @@ function renderView(view) {
   const isRelicListView = view === 'relicList';
   const isRelicSettingsView = view === 'relicSettings';
   const isResourceView = view === 'resourceInfo';
+  const isResourceRateView = view === 'resourceRate';
   const isResourceDropRulesView = view === 'resourceDropRules';
   const isRecruitmentView = view === 'resourceRecruit';
   const isResourceCompareView = view === 'resourceCompare';
   const isCostView = view === 'costInfo';
   const placeholderTitles = {
-    resourceRate: 'リソースレート',
     userStatus: 'ユーザーステータス',
     resourceShop: 'ショップリソース',
     resourceFree: '無償リソース',
     resourceGuildBattle: 'ギルド・対戦リソース',
   };
   const isMenuPlaceholderView = Object.prototype.hasOwnProperty.call(placeholderTitles, view);
-  const isOtherView = isTableView || isSettingsView || isRelicListView || isRelicSettingsView || isResourceView || isResourceDropRulesView || isRecruitmentView || isResourceCompareView || isCostView || isMenuPlaceholderView;
+  const isOtherView = isTableView || isSettingsView || isRelicListView || isRelicSettingsView || isResourceView || isResourceRateView || isResourceDropRulesView || isRecruitmentView || isResourceCompareView || isCostView || isMenuPlaceholderView;
   elements.shell.dataset.view = view;
   elements.selectorBar.hidden = isOtherView;
   elements.heading.hidden = isOtherView;
@@ -483,6 +484,7 @@ function renderView(view) {
   elements.relicListView.hidden = !isRelicListView;
   elements.relicSettingsView.hidden = !isRelicSettingsView;
   elements.resourceView.hidden = !isResourceView;
+  elements.resourceRateView.hidden = !isResourceRateView;
   elements.resourceDropRulesView.hidden = !isResourceDropRulesView;
   elements.recruitmentView.hidden = !isRecruitmentView;
   elements.resourceCompareView.hidden = !isResourceCompareView;
@@ -493,7 +495,7 @@ function renderView(view) {
   elements.relicSimulatorView.hidden = true;
   elements.viewport.dataset.simulating = 'false';
   if (isRelicSettingsView) elements.relicSettingsView.hidden = false;
-  elements.viewport.dataset.tab = isTableView ? 'all' : (isSettingsView ? 'userSettings' : isRelicListView ? 'relicList' : isRelicSettingsView ? 'relicSettings' : isResourceView ? 'resourceInfo' : isResourceDropRulesView ? 'resourceDropRules' : isRecruitmentView ? 'resourceRecruit' : isResourceCompareView ? 'resourceCompare' : isCostView ? 'costInfo' : isMenuPlaceholderView ? 'menuPlaceholder' : store.get('detailTab'));
+  elements.viewport.dataset.tab = isTableView ? 'all' : (isSettingsView ? 'userSettings' : isRelicListView ? 'relicList' : isRelicSettingsView ? 'relicSettings' : isResourceView ? 'resourceInfo' : isResourceRateView ? 'resourceRate' : isResourceDropRulesView ? 'resourceDropRules' : isRecruitmentView ? 'resourceRecruit' : isResourceCompareView ? 'resourceCompare' : isCostView ? 'costInfo' : isMenuPlaceholderView ? 'menuPlaceholder' : store.get('detailTab'));
 }
 
 store.subscribe('view', renderView);
