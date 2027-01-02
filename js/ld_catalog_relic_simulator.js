@@ -1,14 +1,12 @@
 const RELIC_SETTINGS_KEY = 'ldCatalog.relicSettings.v1';
 
-export function createRelicSimulator({ data, openButton, settingsView, simulatorView, backButton, targetGrid, countButton, countDisplay, countDialog, countClose, countPreview, countKeypad, countConfirm, runButton, validation, progress, results, summary, percentiles, targetDialog, targetTitle, targetPreview, targetChoices, targetConfirm, targetClose, multiButton, reselectButton, undoButton, selectedBulkButton, allBulkButton }) {
+export function createRelicSimulator({ data, openButton, settingsView, simulatorView, backButton, targetGrid, countInput, runButton, validation, progress, results, summary, percentiles, targetDialog, targetTitle, targetPreview, targetChoices, targetConfirm, targetClose, multiButton = document.getElementById('relic-sim-multi'), reselectButton = document.getElementById('relic-sim-reselect'), undoButton = document.getElementById('relic-sim-undo'), selectedBulkButton = document.getElementById('relic-sim-selected-bulk'), allBulkButton = document.getElementById('relic-sim-all-bulk') }) {
   const need = new Map(data.upgradeCosts.map((item) => [item.level, item.sameRelic]));
   let targets = [];
   let current = [];
   let editingIndex = -1;
   let draftLevel = 1;
   let running = false;
-  let setCount = 500;
-  let countDraft = '';
   let cancelRequested = false;
   let multiSelect = false;
   let selectedIndexes = new Set();
@@ -91,7 +89,7 @@ export function createRelicSimulator({ data, openButton, settingsView, simulator
     current = readCurrent(); targets = current.map((item) => item.level);
     settingsView.hidden = true; simulatorView.hidden = false;
     document.querySelector('.content-viewport').dataset.simulating = 'true';
-    results.hidden = true; progress.textContent = ''; progress.hidden = true; countDisplay.textContent = format(setCount);
+    results.hidden = true; progress.textContent = ''; progress.hidden = true; countInput.value = '500';
     selectedIndexes.clear(); multiSelect = false; lastSelection = []; undoStack.length = 0; validate();
     renderTargets();
   });
@@ -120,25 +118,7 @@ export function createRelicSimulator({ data, openButton, settingsView, simulator
   });
   targetClose.addEventListener('click', closeDialog);
   targetDialog.addEventListener('click', (event) => { if (event.target === targetDialog) closeDialog(); });
-  const updateCountDraft = () => {
-    const value = Number(countDraft || 0);
-    countPreview.textContent = countDraft ? format(value) : 'セット数を入力してください';
-    countConfirm.disabled = value < 1 || value > 10000;
-  };
-  countButton.addEventListener('click', () => { if (running) return; countDraft = ''; updateCountDraft(); countDialog.showModal(); });
-  countClose.addEventListener('click', () => countDialog.close());
-  countKeypad.addEventListener('click', (event) => {
-    const button = event.target.closest('[data-relic-count-key]'); if (!button) return;
-    const key = button.dataset.relicCountKey;
-    if (key === 'clear') countDraft = '';
-    else if (key === 'bs') countDraft = countDraft.slice(0, -1);
-    else if (countDraft.length < 5) countDraft = `${countDraft}${key}`.replace(/^0+(?=\d)/, '');
-    updateCountDraft();
-  });
-  countConfirm.addEventListener('click', () => {
-    if (countConfirm.disabled) return;
-    setCount = Math.trunc(Number(countDraft)); countDisplay.textContent = format(setCount); countDialog.close();
-  });
+  countInput.addEventListener('input', () => { const n = Number(countInput.value); countInput.setCustomValidity(n >= 1 && n <= 10000 ? '' : '1～10,000セットで指定してください。'); });
 
   multiButton.addEventListener('click', () => {
     if (running) return;
@@ -170,9 +150,10 @@ export function createRelicSimulator({ data, openButton, settingsView, simulator
   });
 
   async function runSimulation() {
-    if (!Number.isFinite(setCount) || setCount < 1 || setCount > 10000) return;
+    const setCount = Math.trunc(Number(countInput.value));
+    if (!Number.isFinite(setCount) || setCount < 1 || setCount > 10000) { countInput.reportValidity(); return; }
     validate(); if (runButton.disabled) return;
-    running = true; cancelRequested = false; runButton.disabled = false; runButton.textContent = '強制終了'; countButton.disabled = true; targetGrid.classList.add('is-running');
+    running = true; cancelRequested = false; runButton.disabled = false; runButton.textContent = '強制終了'; countInput.disabled = true; targetGrid.classList.add('is-running');
     results.hidden = true; validation.textContent = ''; progress.hidden = false; progress.textContent = `実行中 ${format(0)} / ${format(setCount)} セット`;
     const drawCounts = [], goldenCounts = [];
     for (let batchStart = 0; batchStart < setCount && !cancelRequested; batchStart += 4) {
@@ -202,7 +183,7 @@ export function createRelicSimulator({ data, openButton, settingsView, simulator
       await new Promise((resolve) => requestAnimationFrame(resolve));
     }
     const completedSets = drawCounts.length;
-    if (!completedSets) { running = false; countButton.disabled = false; targetGrid.classList.remove('is-running'); runButton.textContent = 'シミュレート実行'; validate(); return; }
+    if (!completedSets) { running = false; countInput.disabled = false; targetGrid.classList.remove('is-running'); runButton.textContent = 'シミュレート実行'; validate(); return; }
     const sortedDraws = [...drawCounts].sort((a, b) => a - b);
     const sortedGold = [...goldenCounts].sort((a, b) => a - b);
     const avgDraws = drawCounts.reduce((sum, value) => sum + value, 0) / completedSets;
@@ -214,7 +195,7 @@ export function createRelicSimulator({ data, openButton, settingsView, simulator
       row.innerHTML = `<th scope="row">${p}%</th><td>${format(percentile(sortedDraws, p))}</td><td>${format(percentile(sortedGold, p))}</td>`;
       return row;
     }));
-    results.hidden = false; progress.textContent = completedText; running = false; countButton.disabled = false; runButton.textContent = 'シミュレート実行'; targetGrid.classList.remove('is-running'); validate();
+    results.hidden = false; progress.textContent = completedText; running = false; countInput.disabled = false; runButton.textContent = 'シミュレート実行'; targetGrid.classList.remove('is-running'); validate();
   }
   runButton.addEventListener('click', () => {
     if (running) { cancelRequested = true; runButton.disabled = true; runButton.textContent = '終了中…'; return; }
