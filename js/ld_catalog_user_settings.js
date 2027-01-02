@@ -120,9 +120,12 @@ export function createUserSettings({ store, unitIndex, renderUnitImage, view, gr
       const score = (value) => value === null ? 0 : Number(value);
       const candidates = [null, ...levels];
       const currentScore = score(current);
-      profile.altar[mythicId] = increase
-        ? (candidates.find((value) => score(value) > currentScore) ?? null)
-        : ([...candidates].reverse().find((value) => score(value) < currentScore) ?? candidates.at(-1));
+      if (increase) {
+        profile.altar[mythicId] = candidates.find((value) => score(value) > currentScore) ?? null;
+      } else {
+        const previous = [...candidates].reverse().find((value) => score(value) < currentScore);
+        profile.altar[mythicId] = previous === undefined ? candidates.at(-1) : previous;
+      }
     } else {
       const pair = PAIRS.find(([id]) => id === mythicId);
       const mythicLevels = levelRange === 'all' ? ALL_MYTHIC_LEVELS : MYTHIC_LEVELS;
@@ -130,9 +133,12 @@ export function createUserSettings({ store, unitIndex, renderUnitImage, view, gr
       const cycle = [null, ...mythicLevels.map((level) => ({ tier: 'mythic', level })), ...(pair?.[1] ? immortalLevels.map((level) => ({ tier: 'immortal', level })) : [])];
       const score = (value) => value === null ? 0 : value.tier === 'mythic' ? value.level : 15 + value.level;
       const currentScore = score(profile.levels[mythicId]);
-      profile.levels[mythicId] = increase
-        ? (cycle.find((value) => score(value) > currentScore) ?? null)
-        : ([...cycle].reverse().find((value) => score(value) < currentScore) ?? cycle.at(-1));
+      if (increase) {
+        profile.levels[mythicId] = cycle.find((value) => score(value) > currentScore) ?? null;
+      } else {
+        const previous = [...cycle].reverse().find((value) => score(value) < currentScore);
+        profile.levels[mythicId] = previous === undefined ? cycle.at(-1) : previous;
+      }
     }
     persist();
     render();
