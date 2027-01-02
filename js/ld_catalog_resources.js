@@ -128,7 +128,8 @@ export function createResourcePage({ store, data, view, compareView, dayButton, 
   function roundForDisplay(value, id) {
     const digits = state.precision[id] === '4' ? 4 : state.precision[id] === '2' ? 2 : 0;
     const factor = 10 ** digits;
-    const rounded = Math.ceil((Number(value || 0) - 1e-10) * factor) / factor;
+    let rounded = Math.ceil((Number(value || 0) - 1e-10) * factor) / factor;
+    if (rounded === 0 || Object.is(rounded, -0)) rounded = 0;
     return { digits, rounded };
   }
   function formatAmount(value, id) {
@@ -252,16 +253,21 @@ export function createResourcePage({ store, data, view, compareView, dayButton, 
     }
     const rows=[];
     for (let match=1;match<=30;match+=1) {
-      const {totals}=effectiveTotals(match);
+      const {totals,consumed}=effectiveTotals(match);
       const row=document.createElement('tr'); row.dataset.match=String(match); row.classList.toggle('is-selected',match===state.selectedMatch);
       const choice=document.createElement('th'); choice.scope='row'; choice.className='resource-match-sticky';
       choice.innerHTML=`<label><input type="radio" name="resource-match-choice" value="${match}" ${match===state.selectedMatch?'checked':''}><span>${match}</span></label>`;
       row.append(choice);
       for (const resource of columns) {
         const cell=document.createElement('td');
-        const formatted=formatAmount(totals[resource.id]||0,resource.id);
-        const decimalAt=formatted.lastIndexOf('.');
-        cell.innerHTML=decimalAt<0?escapeHtml(formatted):`${escapeHtml(formatted.slice(0,decimalAt))}<small class="resource-decimals">${escapeHtml(formatted.slice(decimalAt))}</small>`;
+        const appliedAmount=Number(consumed[resource.id]||0);
+        if (appliedAmount > 0) {
+          cell.innerHTML=`<span class="resource-applied-amount">(${escapeHtml(formatAmount(appliedAmount,resource.id))})</span>`;
+        } else {
+          const formatted=formatAmount(totals[resource.id]||0,resource.id);
+          const decimalAt=formatted.lastIndexOf('.');
+          cell.innerHTML=decimalAt<0?escapeHtml(formatted):`${escapeHtml(formatted.slice(0,decimalAt))}<small class="resource-decimals">${escapeHtml(formatted.slice(decimalAt))}</small>`;
+        }
         row.append(cell);
       }
       rows.push(row);
