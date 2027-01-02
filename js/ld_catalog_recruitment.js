@@ -166,7 +166,7 @@ export function createRecruitmentPage({ data, elements }) {
       // Mythic units are counted as individual units, not as a stack quantity.
       aggregate.mythUnits += pull.mythUnits;
     }
-    aggregate.mythStones += aggregate.mythUnits * Number(pool.mythUnitStoneConversion);
+    aggregate.mythStones += aggregate.mythUnits * Number(pool.mythUnitStoneConversion) * multiplier;
     return aggregate;
   }
   function renderResults(results, completed, stopped) {
@@ -182,7 +182,7 @@ export function createRecruitmentPage({ data, elements }) {
       const row = document.createElement('tr');
       row.innerHTML = `<th scope="row">${p}％</th>${RESOURCE_COLUMNS.map((resource) => {
         const sorted = results.map((item) => item[resource.key]).sort((a, b) => a - b);
-        return `<td>${formatNumber(percentile(sorted, p))}</td>`;
+        return `<td>${formatNumber(percentile(sorted, 100 - p))}</td>`;
       }).join('')}`;
       return row;
     }));
